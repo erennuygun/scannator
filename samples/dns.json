@@ -1,0 +1,8 @@
+{
+  "schema": "scannator.dns.v1",
+  "records": [
+    {"name":"app.example.test","type":"A","value":"192.0.2.10","ttl":300},
+    {"name":"static.example.test","type":"CNAME","value":"cdn.example.test","ttl":300},
+    {"name":"example.test","type":"TXT","value":"SAMPLE_RECORD_VALUE","ttl":3600}
+  ]
+}

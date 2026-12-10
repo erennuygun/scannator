@@ -1,0 +1,5 @@
+{
+  "name": "Example application review",
+  "include": ["app.example.test", "*.example.test"],
+  "exclude": ["billing.example.test"]
+}

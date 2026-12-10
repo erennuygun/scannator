@@ -1,0 +1,607 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Scannator — Assessment workspace</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <div class="shell">
+      <aside class="sidebar">
+        <a class="brand" href="/" aria-label="Scannator home"
+          ><span class="brand-mark">S</span
+          ><span>Scannator<small>ASSESSMENT WORKBENCH</small></span></a
+        >
+        <div class="workspace-label">WORKSPACE</div>
+        <nav aria-label="Workspace sections">
+          <button data-view="overview" class="nav-item active">
+            <span>◈</span>Overview
+          </button>
+          <button data-view="live" class="nav-item">
+            <span>◉</span>Live analysis<span
+              id="live-dot"
+              class="live-dot"
+              hidden
+            ></span>
+          </button>
+          <button data-view="runs" class="nav-item">
+            <span>▤</span>Analysis history
+          </button>
+          <button data-view="findings" class="nav-item">
+            <span>◇</span>Findings<span id="nav-count" class="nav-count"
+              >0</span
+            >
+          </button>
+          <button data-view="assets" class="nav-item">
+            <span>⌁</span>Observed assets
+          </button>
+          <button data-view="dependencies" class="nav-item">
+            <span>▦</span>Dependencies
+          </button>
+          <button data-view="dns" class="nav-item">
+            <span>◎</span>DNS inventory
+          </button>
+          <div class="nav-divider"></div>
+          <button data-view="tools" class="nav-item">
+            <span>◫</span>Tools &amp; modules
+          </button>
+          <button data-view="settings" class="nav-item">
+            <span>⚙</span>Settings
+          </button>
+          <button data-view="plan" class="nav-item">
+            <span>☷</span>Review plan
+          </button>
+          <button data-view="rules" class="nav-item">
+            <span>⌘</span>Rule catalog
+          </button>
+        </nav>
+        <div class="sidebar-bottom">
+          <span class="status-dot"></span>Local evidence workspace<small
+            id="version"
+            >Scannator</small
+          >
+        </div>
+      </aside>
+      <div class="main">
+        <header class="topbar">
+          <div class="breadcrumb">
+            WORKSPACE<span>/</span
+            ><strong id="project-crumb">New assessment</strong>
+          </div>
+          <div class="top-actions">
+            <button id="open-report" class="button quiet">Open report</button>
+            <input id="report-file" type="file" accept=".json" hidden />
+            <div class="export-wrap">
+              <button id="export-toggle" class="button quiet" disabled>
+                Export report <span>↓</span>
+              </button>
+              <div id="export-menu" class="menu" hidden>
+                <button data-export="json">JSON workspace</button
+                ><button data-export="html">HTML report</button
+                ><button data-export="md">Markdown</button
+                ><button data-export="sarif">SARIF 2.1.0</button>
+              </div>
+            </div>
+          </div>
+        </header>
+        <main id="content">
+          <div class="page-heading">
+            <div>
+              <div class="eyebrow" id="page-eyebrow">
+                YOUR ASSESSMENT, IN FOCUS
+              </div>
+              <h1 id="page-title">Evidence in. Clarity out.</h1>
+              <p id="page-description">
+                Review web application evidence, organize findings, and prepare
+                a clear report.
+              </p>
+            </div>
+            <button id="new-analysis" class="button primary">
+              ＋ Start analysis
+            </button>
+          </div>
+
+          <section id="view-overview" class="view">
+            <div id="empty-state" class="empty-state">
+              <div class="empty-orbit" aria-hidden="true"><span>◈</span></div>
+              <h2>A clear picture starts with evidence.</h2>
+              <p>
+                Bring saved pages, JavaScript, HAR captures, HTTP responses or
+                existing tool reports into one workspace.
+              </p>
+              <div class="empty-actions">
+                <button id="empty-analyze" class="button primary">
+                  Start analysis</button
+                ><button id="demo" class="button quiet">
+                  Explore sample workspace
+                </button>
+              </div>
+              <div class="supported">
+                <span>HTML &amp; JavaScript</span><span>HAR &amp; HTTP</span
+                ><span>Nuclei JSONL</span><span>SARIF</span>
+              </div>
+            </div>
+            <div id="dashboard" hidden>
+              <div id="metrics" class="metrics"></div>
+              <div class="dashboard-grid">
+                <article class="card severity-card">
+                  <div class="card-heading">
+                    <h2>Review priorities</h2>
+                    <span class="subtle">All indicators</span>
+                  </div>
+                  <div id="severity-chart" class="severity-chart"></div>
+                  <div id="severity-legend" class="severity-legend"></div>
+                  <p class="footnote">
+                    Severity guides review. Source patterns and imported results
+                    need validation.
+                  </p>
+                </article>
+                <article class="card">
+                  <div class="card-heading">
+                    <h2>Engagement scope</h2>
+                    <span class="pill muted">Explicit boundaries</span>
+                  </div>
+                  <div id="scope-summary"></div>
+                  <p class="footnote">
+                    Assets are observed in supplied evidence. Presence does not
+                    confirm reachability.
+                  </p>
+                </article>
+                <article class="card wide">
+                  <div class="card-heading">
+                    <h2>Start your review</h2>
+                    <button class="text-button" data-jump="findings">
+                      View all findings ↗
+                    </button>
+                  </div>
+                  <div id="review-queue"></div>
+                </article>
+                <article class="card">
+                  <div class="card-heading">
+                    <h2>Evidence coverage</h2>
+                    <span id="coverage-state" class="pill">Complete</span>
+                  </div>
+                  <div id="evidence-list"></div>
+                </article>
+                <article class="card">
+                  <div class="card-heading"><h2>Next steps</h2></div>
+                  <ol class="next-steps">
+                    <li>
+                      <strong>Validate context</strong
+                      ><span
+                        >Review source locations and the original
+                        captures.</span
+                      >
+                    </li>
+                    <li>
+                      <strong>Record your decision</strong
+                      ><span
+                        >Triage findings and keep concise review notes.</span
+                      >
+                    </li>
+                    <li>
+                      <strong>Share the outcome</strong
+                      ><span
+                        >Export a redacted report in the format your team
+                        uses.</span
+                      >
+                    </li>
+                  </ol>
+                </article>
+              </div>
+            </div>
+          </section>
+
+          <section id="view-findings" class="view" hidden>
+            <div class="toolbar">
+              <label class="search"
+                ><span>⌕</span
+                ><input
+                  id="finding-search"
+                  placeholder="Search findings, rules or artifacts"
+                  aria-label="Search findings"
+              /></label>
+              <select id="severity-filter" aria-label="Filter severity">
+                <option value="">All severities</option>
+                <option>critical</option>
+                <option>high</option>
+                <option>medium</option>
+                <option>low</option>
+                <option>info</option>
+              </select>
+              <select id="status-filter" aria-label="Filter status">
+                <option value="">All statuses</option>
+                <option value="open">Open</option>
+                <option value="in_review">In review</option>
+                <option value="accepted_risk">Accepted risk</option>
+                <option value="false_positive">False positive</option>
+                <option value="resolved">Resolved</option>
+              </select>
+            </div>
+            <div class="table-card">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Severity</th>
+                    <th>Finding</th>
+                    <th>Instances</th>
+                    <th>Review</th>
+                  </tr>
+                </thead>
+                <tbody id="finding-rows"></tbody>
+              </table>
+              <div id="finding-empty" class="table-empty" hidden>
+                No matching findings.
+              </div>
+            </div>
+            <div class="pagination">
+              <span id="finding-page"></span>
+              <div>
+                <button id="prev-page" class="button quiet small">
+                  Previous</button
+                ><button id="next-page" class="button quiet small">Next</button>
+              </div>
+            </div>
+          </section>
+
+          <section id="view-live" class="view" hidden>
+            <div id="run-empty" class="empty-state compact">
+              <h2>Ready when you are.</h2>
+              <p>
+                Start an analysis to see actual module activity, then review the
+                completed evidence report.
+              </p>
+              <button class="button primary" data-start>
+                Start analysis →
+              </button>
+            </div>
+            <div id="run-detail" hidden>
+              <div class="run-heading">
+                <div>
+                  <div class="eyebrow" id="run-mode"></div>
+                  <h2 id="run-name"></h2>
+                  <p id="run-time" class="subtle"></p>
+                </div>
+                <div class="button-row">
+                  <span id="run-status" class="pill"></span
+                  ><button id="cancel-run" class="button quiet small" hidden>
+                    Stop analysis</button
+                  ><button id="select-run" class="button primary small" hidden>
+                    Open findings →
+                  </button>
+                </div>
+              </div>
+              <div class="run-progress"><div id="run-progress-bar"></div></div>
+              <div id="run-summary" class="run-summary"></div>
+              <div id="run-error" class="notice warning" hidden></div>
+              <div class="card-heading activity-heading">
+                <h2>Module activity</h2>
+                <span class="subtle"
+                  >Real execution states · no simulated agents</span
+                >
+              </div>
+              <div id="module-grid" class="module-grid"></div>
+              <article class="card activity-card">
+                <div class="card-heading">
+                  <h2>Activity timeline</h2>
+                  <span id="event-count" class="subtle"></span>
+                </div>
+                <div id="event-list" class="event-list"></div>
+              </article>
+            </div>
+          </section>
+          <section id="view-runs" class="view" hidden>
+            <div class="section-note">
+              The latest 20 analyses are kept in this workspace, subject to the
+              64 MiB history limit. Export reports you want to archive.
+            </div>
+            <div id="run-list" class="run-list"></div>
+            <p id="history-empty" class="table-empty" hidden>
+              No analyses yet. Start with saved evidence or explore the sample
+              workspace.
+            </p>
+          </section>
+          <section id="view-tools" class="view" hidden>
+            <div class="notice">
+              Built-in modules analyze supplied evidence. Nuclei and SARIF
+              results can be imported; external scanners are not launched by
+              Scannator.
+            </div>
+            <div id="tool-list" class="module-grid"></div>
+          </section>
+          <section id="view-settings" class="view" hidden>
+            <article class="card settings-card">
+              <div class="card-heading">
+                <div>
+                  <div class="eyebrow">OPTIONAL ASSISTANCE</div>
+                  <h2>AI review advisory</h2>
+                </div>
+                <span id="ai-state" class="pill">Off</span>
+              </div>
+              <p class="section-note">
+                AI can suggest what needs manual review from a minimal indicator
+                summary. It cannot verify exploitability or reliably decide
+                false positives without original evidence. Your triage decisions
+                remain yours.
+              </p>
+              <details class="sdk-help">
+                <summary>Connect installed Codex or Claude</summary>
+                <p>
+                  Install optional bridge dependencies once:
+                  <code>npm ci --prefix sdk-bridge --omit=optional</code>. Then
+                  run <code>npm run codex --prefix sdk-bridge</code> or
+                  <code>npm run claude --prefix sdk-bridge</code>. Copy its
+                  loopback endpoint and session key below, and use model
+                  <code>default</code>. A signed-in CLI is required. These SDKs
+                  use your provider account and may send approved metadata to a
+                  cloud model.
+                </p>
+              </details>
+              <form id="ai-settings-form">
+                <label class="check-label"
+                  ><input id="ai-enabled" type="checkbox" />Enable AI advisory
+                  for this session</label
+                >
+                <div class="form-grid">
+                  <label
+                    >Provider<select id="ai-provider">
+                      <option value="codex-sdk">Local Codex SDK</option>
+                      <option value="claude-sdk">Local Claude Agent SDK</option>
+                      <option value="ollama">Local Ollama</option>
+                      <option value="openai-compatible">
+                        OpenAI-compatible API
+                      </option>
+                    </select></label
+                  ><label
+                    >Model<input
+                      id="ai-model"
+                      maxlength="120"
+                      placeholder="Model name configured with your provider"
+                  /></label>
+                </div>
+                <label
+                  >Provider base URL<input
+                    id="ai-endpoint"
+                    type="url"
+                    placeholder="http://localhost:11434 or https://provider.example"
+                    maxlength="1000"
+                  /><span class="help"
+                    >Base URL only. Scannator appends /api/chat or
+                    /v1/chat/completions. Remote endpoints require HTTPS.</span
+                  ></label
+                >
+                <label
+                  >API key <span class="optional">optional</span
+                  ><input
+                    id="ai-key"
+                    type="password"
+                    autocomplete="off"
+                    maxlength="4096"
+                    placeholder="Kept in memory for this session only"
+                /></label>
+                <label class="check-label"
+                  ><input id="ai-clear-key" type="checkbox" />Clear the current
+                  API key</label
+                >
+                <div
+                  id="ai-settings-error"
+                  class="notice error"
+                  hidden
+                  role="alert"
+                ></div>
+                <div class="dialog-footer">
+                  <p id="ai-key-state">
+                    AI is off after every restart. Settings and keys are never
+                    saved in reports.
+                  </p>
+                  <button class="button primary" type="submit">
+                    Save session settings
+                  </button>
+                </div>
+              </form>
+            </article>
+            <article class="card settings-card">
+              <h2>Your workspace</h2>
+              <p id="workspace-mode" class="section-note"></p>
+              <p class="footnote">
+                Raw artifacts stay in memory during analysis. Reports retain
+                redacted indicators, artifact hashes, inventory and review
+                notes. Review exported metadata before sharing.
+              </p>
+            </article>
+          </section>
+          <section id="view-assets" class="view" hidden>
+            <div class="toolbar">
+              <label class="search"
+                ><span>⌕</span
+                ><input
+                  id="asset-search"
+                  placeholder="Search observed hosts and URLs"
+                  aria-label="Search observed assets" /></label
+              ><select id="asset-scope" aria-label="Filter scope">
+                <option value="">All observed assets</option>
+                <option value="included">Included in scope</option>
+                <option value="external">Outside scope</option>
+              </select>
+            </div>
+            <div class="table-card">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Observed URL</th>
+                    <th>Kind</th>
+                    <th>Scope</th>
+                  </tr>
+                </thead>
+                <tbody id="asset-rows"></tbody>
+              </table>
+              <div id="asset-empty" class="table-empty" hidden>
+                No observed assets match.
+              </div>
+            </div>
+            <p class="footnote" id="asset-count"></p>
+          </section>
+          <section id="view-dependencies" class="view" hidden>
+            <p class="section-note">
+              Package declarations and lockfile versions from supplied
+              artifacts. Ranges are preserved. Compare deployed versions with a
+              maintained advisory source.
+            </p>
+            <div class="table-card">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Package</th>
+                    <th>Declared / locked version</th>
+                    <th>Artifact</th>
+                  </tr>
+                </thead>
+                <tbody id="dependency-rows"></tbody>
+              </table>
+              <div id="dependency-empty" class="table-empty" hidden>
+                No package manifests were supplied.
+              </div>
+            </div>
+          </section>
+          <section id="view-dns" class="view" hidden>
+            <p class="section-note">
+              Owner-supplied DNS records. This is an evidence inventory, not
+              live DNS resolution or a zone-transfer check. TXT values are
+              omitted.
+            </p>
+            <div class="table-card">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>Type</th>
+                    <th>Value</th>
+                    <th>TTL</th>
+                  </tr>
+                </thead>
+                <tbody id="dns-rows"></tbody>
+              </table>
+              <div id="dns-empty" class="table-empty" hidden>
+                No DNS export was supplied.
+              </div>
+            </div>
+          </section>
+          <section id="view-plan" class="view" hidden>
+            <div id="plan-list" class="plan-list"></div>
+          </section>
+          <section id="view-rules" class="view" hidden>
+            <p class="section-note">
+              Rules inspect supplied evidence. Indicators explain what to
+              review; they are not automatic confirmation of exploitability.
+            </p>
+            <div id="rule-list" class="rule-grid"></div>
+          </section>
+          <div id="global-error" class="notice error" role="alert" hidden></div>
+        </main>
+        <footer class="main-footer">
+          <span>Built for deliberate security review.</span
+          ><span>Local by default · AI requires explicit sending.</span>
+        </footer>
+      </div>
+    </div>
+
+    <dialog id="analysis-dialog" aria-labelledby="analysis-title">
+      <form id="analysis-form">
+        <div class="dialog-heading">
+          <div>
+            <div class="eyebrow">NEW ANALYSIS</div>
+            <h2 id="analysis-title">Bring your evidence together.</h2>
+          </div>
+          <button
+            type="button"
+            class="icon-button close-dialog"
+            aria-label="Close analysis"
+          >
+            ×
+          </button>
+        </div>
+        <div class="form-grid">
+          <label
+            >Project name<input
+              id="project-name"
+              maxlength="160"
+              required
+              placeholder="Client application review" /></label
+          ><label
+            >Page context URL <span class="optional">optional</span
+            ><input
+              id="base-url"
+              type="url"
+              maxlength="2048"
+              placeholder="https://app.example.test"
+          /></label>
+        </div>
+        <label
+          >Included hosts<textarea
+            id="include-hosts"
+            rows="2"
+            required
+            placeholder="app.example.test&#10;*.example.test"
+          ></textarea
+          ><span class="help"
+            >One hostname per line or comma. Wildcards must be explicit.</span
+          ></label
+        >
+        <label
+          >Excluded hosts <span class="optional">optional</span
+          ><input id="exclude-hosts" placeholder="billing.example.test"
+        /></label>
+        <label id="drop-zone" class="drop-zone" for="artifact-files"
+          ><span class="drop-icon">⇧</span
+          ><strong id="drop-title"
+            >Choose evidence files or drop them here</strong
+          ><span id="file-description"
+            >Up to 256 files · 8 MiB per file · 32 MiB total</span
+          ><input
+            id="artifact-files"
+            type="file"
+            multiple
+            accept=".html,.htm,.js,.mjs,.cjs,.jsx,.ts,.tsx,.har,.http,.headers,.json,.jsonl,.sarif,.txt,.map,.css,.env"
+        /></label>
+        <div id="analysis-error" class="notice error" role="alert" hidden></div>
+        <div class="dialog-footer">
+          <p>
+            Sources are inspected as data and are never rendered or executed.
+          </p>
+          <button id="analyze-submit" class="button primary" type="submit">
+            Start analysis →
+          </button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="ai-preview-dialog" aria-labelledby="ai-preview-title">
+      <div class="dialog-heading">
+        <div>
+          <div class="eyebrow">REVIEW BEFORE SENDING</div>
+          <h2 id="ai-preview-title">AI advisory payload</h2>
+        </div>
+        <button class="icon-button close-dialog" aria-label="Close AI preview">
+          ×
+        </button>
+      </div>
+      <p class="section-note">
+        Only the exact JSON below will be sent to your configured provider. The
+        API key is sent as an authorization header. Provider usage charges may
+        apply.
+      </p>
+      <p id="ai-destination" class="detail-location"></p>
+      <pre id="ai-payload" class="payload"></pre>
+      <div id="ai-review-error" class="notice error" hidden role="alert"></div>
+      <div class="dialog-footer">
+        <span class="subtle">Advice never changes verification or triage.</span
+        ><button id="ai-confirm" class="button primary">
+          Send approved summary
+        </button>
+      </div>
+    </dialog>
+    <div id="toast" class="toast" role="status" hidden></div>
+  </body>
+</html>
