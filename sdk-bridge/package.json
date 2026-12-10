@@ -10,8 +10,8 @@
     "codex": "node serve.mjs codex",
     "claude": "node serve.mjs claude",
     "test": "node --test",
-    "format": "../desktop/node_modules/.bin/prettier --write '*.mjs' 'test/*.mjs' '*.json'",
-    "format:check": "../desktop/node_modules/.bin/prettier --check '*.mjs' 'test/*.mjs' '*.json'"
+    "format": "../desktop/node_modules/.bin/prettier --write \"*.mjs\" \"test/*.mjs\" \"*.json\"",
+    "format:check": "../desktop/node_modules/.bin/prettier --check \"*.mjs\" \"test/*.mjs\" \"*.json\""
   },
   "dependencies": {
     "@openai/codex-sdk": "0.175.0",
