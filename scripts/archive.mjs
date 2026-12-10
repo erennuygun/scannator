@@ -5,7 +5,6 @@ import {
   mkdirSync,
   mkdtempSync,
   cpSync,
-  readdirSync,
   rmSync,
 } from "node:fs";
 import { createHash } from "node:crypto";
@@ -39,7 +38,16 @@ const pack = (source, output, keepParent = false) => {
   } else {
     const args =
       process.platform === "win32" ? ["-a", "-cf", output] : ["-czf", output];
-    execFileSync("tar", [
+    const systemRoot = process.env.SystemRoot || process.env.WINDIR;
+    if (process.platform === "win32" && !systemRoot)
+      throw new Error("Windows system directory is unavailable.");
+    // Git Bash also places GNU tar on PATH, which treats a drive letter as a
+    // remote-host prefix. Use the native Windows archiver for Windows paths.
+    const tar =
+      process.platform === "win32"
+        ? path.join(systemRoot, "System32", "tar.exe")
+        : "tar";
+    execFileSync(tar, [
       ...args,
       "-C",
       path.dirname(source),
