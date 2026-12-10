@@ -1,5 +1,11 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, copyFileSync } from "node:fs";
+import {
+  mkdirSync,
+  readFileSync,
+  copyFileSync,
+  existsSync,
+  chmodSync,
+} from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
@@ -45,10 +51,13 @@ console.log(
 
 const licenseDirectory = path.join(desktop, "resources", "licenses");
 mkdirSync(licenseDirectory, { recursive: true });
-copyFileSync(
-  path.join(root, "LICENSE"),
-  path.join(licenseDirectory, "Scannator-Apache-2.0.txt"),
-);
+function stageLicense(source, name) {
+  const destination = path.join(licenseDirectory, name);
+  if (existsSync(destination)) chmodSync(destination, 0o644);
+  copyFileSync(source, destination);
+  chmodSync(destination, 0o644);
+}
+stageLicense(path.join(root, "LICENSE"), "Scannator-Apache-2.0.txt");
 const moduleInfo = spawnSync(go, ["list", "-m", "-json", "golang.org/x/net"], {
   cwd: root,
   encoding: "utf8",
@@ -56,7 +65,7 @@ const moduleInfo = spawnSync(go, ["list", "-m", "-json", "golang.org/x/net"], {
 });
 if (moduleInfo.status !== 0)
   throw new Error("Could not locate the Go dependency license.");
-copyFileSync(
+stageLicense(
   path.join(JSON.parse(moduleInfo.stdout).Dir, "LICENSE"),
-  path.join(licenseDirectory, "golang-x-net-BSD-3-Clause.txt"),
+  "golang-x-net-BSD-3-Clause.txt",
 );
