@@ -116,6 +116,9 @@ func StartWorkspace(address, version string, initial *report.Report, workspace s
 			run.Processed = run.Total
 			run.Findings = len(copy.Findings)
 			run.FinishedAt = time.Now().UTC()
+			for i := range run.Modules {
+				run.Modules[i].State = "skipped"
+			}
 			s.currentRunID = run.ID
 		}
 	}

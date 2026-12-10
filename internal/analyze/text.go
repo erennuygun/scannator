@@ -112,9 +112,6 @@ func (e *engine) dependencies(name string, root map[string]json.RawMessage) {
 		}
 		if json.Unmarshal(root["packages"], &packages) == nil {
 			for key, p := range packages {
-				if len(e.result.Dependencies) >= 20000 {
-					break
-				}
 				if key == "" || p.Version == "" {
 					continue
 				}
@@ -125,6 +122,10 @@ func (e *engine) dependencies(name string, root map[string]json.RawMessage) {
 						continue
 					}
 					label = key[index+len("node_modules/"):]
+				}
+				if len(e.result.Dependencies) >= 20000 {
+					e.limited = true
+					break
 				}
 				e.result.Dependencies = append(e.result.Dependencies, report.Dependency{Name: label, Version: p.Version, Source: name})
 			}
@@ -141,6 +142,7 @@ func (e *engine) dependencies(name string, root map[string]json.RawMessage) {
 		}
 		for label, version := range values {
 			if len(e.result.Dependencies) >= 20000 {
+				e.limited = true
 				break
 			}
 			e.result.Dependencies = append(e.result.Dependencies, report.Dependency{Name: label, Version: version, Source: name + " (" + group + ")"})

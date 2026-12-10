@@ -252,7 +252,7 @@ func AnalyzeContext(ctx context.Context, inputs []Input, options Options) (repor
 	e.result.Sanitize()
 	e.result.Finalize()
 	if e.limited {
-		e.result.Errors = append(e.result.Errors, "Finding or asset limit reached; split the evidence into smaller batches.")
+		e.result.Errors = append(e.result.Errors, "Extraction limit reached (findings, assets or dependencies); split the evidence into smaller batches.")
 	}
 	if len(e.result.Findings) > MaxFindings || len(e.result.Assets) > 20000 {
 		return report.Report{}, errors.New("result limit exceeded; split evidence into smaller batches")

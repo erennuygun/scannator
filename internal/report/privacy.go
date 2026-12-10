@@ -7,6 +7,7 @@ import (
 )
 
 var secretPatterns = []*regexp.Regexp{
+	regexp.MustCompile(`(?i)(?:proxy-)?authorization["'\s]*[:=]\s*["']?(?:bearer|basic)\s+[A-Za-z0-9._~+/-]+=*`),
 	regexp.MustCompile(`(?:AKIA|ASIA)[A-Z0-9]{16}`),
 	regexp.MustCompile(`gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}`),
 	regexp.MustCompile(`xox[baprs]-[A-Za-z0-9-]{10,}`),

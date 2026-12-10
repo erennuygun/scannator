@@ -104,7 +104,9 @@ func (s *Server) progress(id string, event analyze.Progress) {
 		run.Processed = event.Processed
 		run.Total = event.Total
 	}
-	run.Findings = event.Findings
+	if event.ModuleID != "ai-review" {
+		run.Findings = event.Findings
+	}
 	for i := range run.Modules {
 		module := &run.Modules[i]
 		if module.ID != event.ModuleID {
@@ -348,7 +350,7 @@ func readWorkspace(name string) (*workspaceDocument, error) {
 }
 func cleanModuleState(value string) string {
 	switch value {
-	case "running", "completed", "completed_with_errors", "failed", "cancelled", "skipped", "interrupted":
+	case "running", "completed", "completed_with_errors", "failed", "cancelled", "skipped", "interrupted", "progress":
 		return value
 	}
 	return "queued"
@@ -414,9 +416,13 @@ func (s *Server) runEndpoint(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		value := run.Report.Copy()
+		previous, previousID := s.current, s.currentRunID
 		s.current = &value
 		s.currentRunID = id
 		err := s.persistLocked()
+		if err != nil {
+			s.current, s.currentRunID = previous, previousID
+		}
 		s.mu.Unlock()
 		if err != nil {
 			s.fail(w, "could not save workspace selection", http.StatusInternalServerError)

@@ -125,3 +125,25 @@ func TestGroupsPreserveInstancesAndAuditDecisions(t *testing.T) {
 		t.Fatal("manual decision did not survive export")
 	}
 }
+
+func TestAuthorizationSchemesAreRedactedAcrossExports(t *testing.T) {
+	for _, header := range []string{
+		"Authorization: Bearer SAMPLE_CREDENTIAL_VALUE",
+		"Proxy-Authorization: Basic dXNlcjpTQU1QTEVfVkFMVUU=",
+		"\"Authorization\": \"Bearer SAMPLE_CREDENTIAL_VALUE\"",
+	} {
+		r := fixture()
+		r.Findings[0].Title = header
+		r.Findings[0].Evidence = header
+		AuditFinding(&r.Findings[0], "in_review", "not_verified", header, "manual_review")
+		for _, format := range []string{"json", "md", "html", "sarif"} {
+			raw, err := Encode(r, format)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if strings.Contains(string(raw), "SAMPLE_CREDENTIAL_VALUE") || strings.Contains(string(raw), "dXNlcjpTQU1QTEVfVkFMVUU") {
+				t.Fatalf("%s retained authorization credentials", format)
+			}
+		}
+	}
+}

@@ -23,7 +23,7 @@ Select **Local Codex SDK** or **Local Claude Agent SDK** and enter the ephemeral
 
 Use `SCANNATOR_CODEX_PATH` or `SCANNATOR_CLAUDE_PATH` for an absolute executable path when absent from PATH. No browser-supplied command or executable path is accepted. Windows must expose a native `.exe`; shell wrappers are not launched.
 
-Each request uses a new empty temporary directory. Codex is configured read-only with target network access, shell execution, patching, search, hooks, connectors, skills and delegation disabled; MCP/hook configuration is overridden. Claude uses no tools, strict empty MCP, no filesystem settings/plugins/skills, denied tool permissions and no session persistence.
+Each request uses a new empty temporary directory. Codex requests a read-only sandbox with target network access, shell execution, patching, search, hooks, connectors, skills and delegation disabled; MCP/hook configuration is overridden. These controls depend on the installed CLI honoring the requested configuration; use a compatible current CLI. The development smoke check used Codex CLI 0.171.0-alpha.13.2 with SDK 0.175.0. Claude uses no tools, strict empty MCP, no filesystem settings/plugins/skills, denied tool permissions and no session persistence.
 
 Codex can retain normalized summaries in its own session storage; the history setting is disabled, but Scannator does not manage provider CLI retention. Both SDKs contact their model service using the installed account. Their policies/billing apply. An installed client does not make the model local.
 

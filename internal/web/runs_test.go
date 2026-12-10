@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -94,5 +95,54 @@ func TestHistoryPruningPreservesSelectedRun(t *testing.T) {
 	}
 	if len(s.runOrder) > 20 || s.runs[selected] == nil {
 		t.Fatal("history pruning removed selected report")
+	}
+}
+
+func TestFailedAIProgressKeepsFindingCount(t *testing.T) {
+	s, _ := testServer(t)
+	document, err := demoReport()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = s.commitNew(document, "sample"); err != nil {
+		t.Fatal(err)
+	}
+	id := s.currentRunID
+	s.progress(id, analyze.Progress{ModuleID: "ai-review", State: "failed", Detail: "Provider unavailable"})
+	s.mu.RLock()
+	count := s.runs[id].Findings
+	s.mu.RUnlock()
+	if count != len(document.Findings) {
+		t.Fatal("AI progress erased finding count")
+	}
+}
+func TestFailedHistorySelectionRollsBack(t *testing.T) {
+	s, token := testServer(t)
+	document, err := demoReport()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = s.commitNew(document, "sample"); err != nil {
+		t.Fatal(err)
+	}
+	first := s.currentRunID
+	document.Project = "Second report"
+	if err = s.commitNew(document, "sample"); err != nil {
+		t.Fatal(err)
+	}
+	selected := s.currentRunID
+	// An absent destination directory makes persistence fail without changing disk data.
+	s.mu.Lock()
+	s.workspace = filepath.Join(t.TempDir(), "missing", "workspace.json")
+	s.mu.Unlock()
+	response := postJSON(t, s, token, "/api/runs/"+first+"/select", map[string]string{})
+	if response.StatusCode != 500 {
+		t.Fatal("expected save failure")
+	}
+	s.mu.RLock()
+	actual := s.currentRunID
+	s.mu.RUnlock()
+	if actual != selected || s.snapshot().Project != "Second report" {
+		t.Fatal("failed selection changed the active report")
 	}
 }

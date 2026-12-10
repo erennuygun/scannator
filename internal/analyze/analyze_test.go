@@ -3,6 +3,7 @@ package analyze
 import (
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -221,5 +222,24 @@ func TestImportDeduplicatesIdenticalLocationsButKeepsParameters(t *testing.T) {
 	r := analyzeOne(t, "results.jsonl", first+duplicate+different)
 	if len(r.Findings) != 2 || len(r.Groups) != 1 || r.Groups[0].Count != 2 {
 		t.Fatal("import deduplication or grouping failed")
+	}
+}
+
+func TestDependencyInventoryLimitMarksCoverageIncomplete(t *testing.T) {
+	var input strings.Builder
+	input.WriteString("{\"dependencies\":{")
+	for i := 0; i < 20001; i++ {
+		if i > 0 {
+			input.WriteString(",")
+		}
+		fmt.Fprintf(&input, "\"fixture-%d\":\"1.0.0\"", i)
+	}
+	input.WriteString("}}")
+	r, err := Analyze([]Input{{Name: "package.json", Data: []byte(input.String())}}, options())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Dependencies) != 20000 || len(r.Errors) == 0 {
+		t.Fatal("dependency truncation was presented as complete")
 	}
 }
