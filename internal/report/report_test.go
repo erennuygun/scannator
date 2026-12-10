@@ -147,3 +147,20 @@ func TestAuthorizationSchemesAreRedactedAcrossExports(t *testing.T) {
 		}
 	}
 }
+
+func TestImportedXSSGroupsUseSubtypeWords(t *testing.T) {
+	r := New(Scope{Name: "Import grouping", Include: []string{"app.example.test"}})
+	r.Add(Finding{Rule: "import.nuclei.reflected-xss", Title: "Reflected XSS in domain search", Artifact: "results.jsonl", Line: 1})
+	r.Add(Finding{Rule: "import.nuclei.dom-xss", Title: "DOM-based XSS", Artifact: "results.jsonl", Line: 2})
+	r.Finalize()
+	if len(r.Groups) != 2 {
+		t.Fatal("unrelated XSS subtypes merged")
+	}
+	titles := map[string]bool{}
+	for _, group := range r.Groups {
+		titles[group.Title] = true
+	}
+	if !titles["Reflected XSS"] || !titles["DOM-based XSS"] {
+		t.Fatal("substring changed an imported vulnerability subtype")
+	}
+}

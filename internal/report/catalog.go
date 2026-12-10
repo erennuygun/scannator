@@ -1,6 +1,7 @@
 package report
 
 import (
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -32,6 +33,8 @@ type FindingGroup struct {
 type definition struct{ key, title, category, cwe, description, impact, reference string }
 
 const cheats = "https://cheatsheetseries.owasp.org/cheatsheets/"
+
+var domName = regexp.MustCompile(`\bdom\b`)
 
 func describe(f Finding) definition {
 	switch {
@@ -106,7 +109,7 @@ func describe(f Finding) definition {
 				kind = "Stored XSS"
 				key = "stored-xss"
 			}
-			if strings.Contains(lower, "dom") {
+			if domName.MatchString(strings.ReplaceAll(lower, "_", " ")) {
 				kind = "DOM-based XSS"
 				key = "import-dom-xss"
 			}
