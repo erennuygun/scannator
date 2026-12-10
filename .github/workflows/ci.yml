@@ -1,0 +1,88 @@
+name: CI
+on:
+  push:
+    branches: [main, "modernization/**"]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        required: false
+        default: ""
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  native:
+    name: Test and package (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref || github.sha }}
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version: "1.27.x"
+          check-latest: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - name: Go checks
+        run: |
+          test -z "$(gofmt -l scannator.go internal)"
+          go vet ./...
+          if [[ "$RUNNER_OS" == "Windows" ]]; then go test ./...; else go test -race ./...; fi
+      - name: Desktop policy and dependency checks
+        run: |
+          npm ci --prefix desktop
+          npm test --prefix desktop
+          npm run format:check --prefix desktop
+          npm audit --prefix desktop --audit-level=moderate
+      - name: Optional SDK bridge checks
+        run: |
+          npm ci --prefix sdk-bridge --omit=optional --ignore-scripts
+          npm test --prefix sdk-bridge
+          npm run format:check --prefix sdk-bridge
+          npm audit --prefix sdk-bridge --omit=optional --audit-level=moderate
+      - name: Build CLI and desktop
+        run: |
+          node scripts/build-cli.mjs
+          npm run stage --prefix desktop
+          npm run package --prefix desktop
+          node scripts/archive.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: scannator-${{ runner.os }}-${{ runner.arch }}
+          path: |
+            dist/*.zip
+            dist/*.tar.gz
+            dist/*.sha256
+          if-no-files-found: error
+          retention-days: 14
+  advisories:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref || github.sha }}
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version: "1.27.x"
+          check-latest: true
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...

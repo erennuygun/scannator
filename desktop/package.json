@@ -1,0 +1,23 @@
+{
+  "name": "scannator-desktop",
+  "productName": "Scannator",
+  "version": "2.0.0-beta.2",
+  "description": "A local web application security evidence workbench.",
+  "private": true,
+  "license": "Apache-2.0",
+  "author": "Eren Uygun",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "stage": "node scripts/stage.mjs",
+    "package": "node scripts/package.mjs",
+    "format": "prettier --write *.cjs test/*.cjs scripts/*.mjs ../internal/web/static/*.{html,js,css}",
+    "format:check": "prettier --check *.cjs test/*.cjs scripts/*.mjs ../internal/web/static/*.{html,js,css}",
+    "test": "node --test test/*.test.cjs"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "electron": "45.7.0",
+    "prettier": "3.10.2"
+  }
+}

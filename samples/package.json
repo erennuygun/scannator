@@ -1,0 +1,7 @@
+{
+  "name": "sample-evidence-only",
+  "private": true,
+  "dependencies": {
+    "example-ui-component": "^1.0.0"
+  }
+}

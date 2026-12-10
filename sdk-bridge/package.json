@@ -1,0 +1,23 @@
+{
+  "name": "scannator-sdk-bridge",
+  "private": true,
+  "version": "2.0.0-beta.2",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "codex": "node serve.mjs codex",
+    "claude": "node serve.mjs claude",
+    "test": "node --test",
+    "format": "prettier --write \"*.mjs\" \"test/*.mjs\" \"*.json\"",
+    "format:check": "prettier --check \"*.mjs\" \"test/*.mjs\" \"*.json\""
+  },
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "0.3.341",
+    "@openai/codex-sdk": "0.175.0"
+  },
+  "devDependencies": {
+    "prettier": "3.10.2"
+  }
+}
