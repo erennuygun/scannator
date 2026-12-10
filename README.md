@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="images/scannator.svg" alt="Scannator logo" width="96" height="96" />
+
 # Scannator
 
 **An open-source workspace for deliberate web application security review.**
