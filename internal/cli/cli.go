@@ -34,7 +34,9 @@ Usage:
 Analyze supplied HTML, JavaScript, HAR, saved HTTP responses and package manifests.
 Import existing Nuclei JSONL and SARIF results. Export JSON, Markdown, HTML or SARIF.
 Source patterns are review indicators; imported findings remain unverified.
-Use COMMAND --help for flags. No target requests or external tools are executed.
+Use COMMAND --help for flags. CLI evidence analysis makes no target requests.
+The dashboard also offers a single-root HTTP check for a local Juice Shop lab.
+External scanners are not executed.
 `
 
 func Run(args []string, out, errOut io.Writer, version string) int {

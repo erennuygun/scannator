@@ -305,6 +305,7 @@ func (s *Server) analyze(w http.ResponseWriter, r *http.Request, async bool) {
 	}
 	var inputs []analyze.Input
 	var options analyze.Options
+	mode := "evidence"
 	total := 0
 	fields := 0
 	for {
@@ -333,7 +334,7 @@ func (s *Server) analyze(w http.ResponseWriter, r *http.Request, async bool) {
 			inputs = append(inputs, analyze.Input{Name: name, Data: data})
 		} else {
 			fields++
-			if fields > 2 {
+			if fields > 3 {
 				part.Close()
 				s.fail(w, "too many form fields", http.StatusBadRequest)
 				return
@@ -352,6 +353,8 @@ func (s *Server) analyze(w http.ResponseWriter, r *http.Request, async bool) {
 				}
 			case "base_url":
 				options.BaseURL = string(data)
+			case "mode":
+				mode = string(data)
 			default:
 				s.fail(w, "unknown form field", http.StatusBadRequest)
 				return
@@ -359,7 +362,7 @@ func (s *Server) analyze(w http.ResponseWriter, r *http.Request, async bool) {
 		}
 	}
 	if async {
-		run, err := s.startRun(inputs, options)
+		run, err := s.startRunMode(inputs, options, mode)
 		if err != nil {
 			s.fail(w, err.Error(), http.StatusConflict)
 			return
@@ -367,6 +370,10 @@ func (s *Server) analyze(w http.ResponseWriter, r *http.Request, async bool) {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(http.StatusAccepted)
 		s.json(w, run)
+		return
+	}
+	if mode != "evidence" {
+		s.fail(w, "local lab checks use the asynchronous jobs endpoint", http.StatusBadRequest)
 		return
 	}
 	result, err := analyze.Analyze(inputs, options)

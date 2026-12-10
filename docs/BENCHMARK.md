@@ -25,3 +25,9 @@ node scripts/benchmark-juice-shop.mjs /path/to/juice-shop /tmp/juice-shop-result
 Requires Go and Node. The output must not exist. The script reads two files, invokes the offline CLI and records provenance, pattern locations and limitations. It does not install or run Juice Shop.
 
 [Machine-readable result](../benchmarks/juice-shop-static.json) · [OWASP project](https://owasp.org/projects/juice-shop) · [DOM XSS guidance](https://cheatsheetseries.owasp.org/cheatsheets/DOM_based_XSS_Prevention_Cheat_Sheet.html)
+
+## Local root-response check
+
+The packaged macOS beta.2 app was also exercised against the official v20.5.0 image, bound to `127.0.0.1:3001`. It made one root-page GET and analyzed that response with the same container's `package.json` and `package-lock.json`. Nine modules completed, producing two unverified header observations and 1,373 dependency records, with no coverage errors.
+
+This root-response check did not assess runtime XSS, injection, authentication, access control or business logic. Header observations and package inventory do not establish exploitability.

@@ -20,7 +20,7 @@ Security tooling is often expensive. Scannator is **free and open source under A
 
 ## A workspace you can follow
 
-- **Start analysis:** supply a project scope and saved evidence from a visible action.
+- **Start analysis:** choose a real local Juice Shop check or supply scoped, saved evidence.
 - **Live activity:** real module states, processed artifact counts, coverage errors and an event timeline. Fast analyses can complete immediately.
 - **Analysis history:** reopen completed runs, their findings and review decisions. Desktop history saves locally.
 - **Grouped findings:** related issues share a group; distinct occurrences remain inspectable in expandable tables. Exact imported duplicates are consolidated.
@@ -40,7 +40,7 @@ Security tooling is often expensive. Scannator is **free and open source under A
 | Owner-supplied DNS JSON                            | DNS inventory, with TXT values omitted                                                                       |
 | Existing Nuclei JSONL and SARIF                    | Normalized, scoped, unverified imported findings                                                             |
 
-Scannator does not fetch page URLs, execute supplied JavaScript, resolve DNS names, brute-force directories, attempt zone transfers, or launch Nuclei/SQLmap. A dependency inventory is not a vulnerability advisory database. See the [capability and coverage contract](docs/CAPABILITIES.md).
+Saved-evidence mode makes no target requests. Local Juice Shop mode reads exactly one loopback root document with a normal GET. Scannator does not crawl, fetch linked scripts, execute supplied JavaScript, resolve target DNS names, brute-force directories, attempt zone transfers, or launch Nuclei/SQLmap. A dependency inventory is not a vulnerability advisory database. See the [capability and coverage contract](docs/CAPABILITIES.md).
 
 ## Quick start
 
@@ -53,7 +53,7 @@ go build -trimpath -o scannator .
 ./scannator serve --workspace ./workspace.json
 ```
 
-Open the local URL printed by the command. Choose **Start analysis**, add saved evidence and follow **Live analysis**. The sample workspace is available from the empty overview.
+Open the local URL printed by the command. Choose **Start analysis**, select a local Juice Shop check or saved evidence, and follow **Live analysis**. The sample workspace is available from the empty overview.
 
 For a CLI-only review:
 
@@ -86,6 +86,8 @@ Ollama and OpenAI-compatible APIs connect directly. Provider access and usage ch
 AI advice cannot establish exploitability from metadata. It never automatically verifies a finding or changes triage.
 
 ## Juice Shop benchmark
+
+A packaged macOS run against the official Juice Shop **v20.5.0** container captured its local root response and processed the matching package manifest and lockfile. **Nine modules completed**, producing **two header observations** (Content Security Policy and Referrer Policy not observed) and **1,373 dependency inventory records**. These observations remain unverified; dependency records are not vulnerability matches.
 
 A reproducible, offline check against the official OWASP Juice Shop source found **3 of 3 expected trust-bypass API indicators in two selected files**, including a context/control comparison. All remain **unverified**.
 

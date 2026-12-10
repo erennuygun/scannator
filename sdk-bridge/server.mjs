@@ -1,6 +1,8 @@
 import { createServer } from "node:http";
 import { randomBytes, timingSafeEqual } from "node:crypto";
-import { validateRequest } from "./policy.mjs";
+import { validateRequest, executable } from "./policy.mjs";
+
+import { execFileSync } from "node:child_process";
 
 export async function startBridge(provider, advise) {
   if (!["codex", "claude"].includes(provider))
@@ -24,6 +26,34 @@ export async function startBridge(provider, advise) {
     const expected = Buffer.from("Bearer " + token);
     if (auth.length !== expected.length || !timingSafeEqual(auth, expected)) {
       fail(401, "Bridge session required.");
+      return;
+    }
+    if (req.method === "GET" && req.url === "/v1/models") {
+      try {
+        const version = execFileSync(executable(provider), ["--version"], {
+          encoding: "utf8",
+          timeout: 5000,
+          maxBuffer: 8192,
+          windowsHide: true,
+          shell: false,
+          stdio: ["ignore", "pipe", "pipe"],
+        })
+          .trim()
+          .slice(0, 100);
+        res.end(
+          JSON.stringify({
+            object: "list",
+            data: [{ id: "default", object: "model" }],
+            scannator_provider: provider,
+            cli_version: version,
+          }),
+        );
+      } catch {
+        fail(
+          503,
+          "The provider CLI is unavailable. Check its installation or SCANNATOR executable path.",
+        );
+      }
       return;
     }
     if (req.method !== "POST" || req.url !== "/v1/chat/completions") {

@@ -1,8 +1,8 @@
 # Capabilities and coverage
 
-Scannator analyzes supplied data. It makes no requests to assessment targets.
+Saved-evidence analysis makes no target requests. Local Juice Shop mode performs one ordinary GET of an explicitly entered loopback root URL, validates the expected application marker, and analyzes the captured response. It accepts no remote targets, arbitrary paths, redirects, crawling or exploit payloads.
 
-The module catalog describes actual execution: intake, capture reading, sensitive-data patterns, source/DOM review, asset extraction, headers/cookies, packages, DNS evidence, report imports, consolidation and optional AI advice. Unneeded modules are skipped. Imported/sample reports do not pretend to have a live execution timeline.
+The module catalog describes actual execution: intake, capture reading, sensitive-data patterns, source/DOM review, asset extraction, headers/cookies, packages, DNS evidence, report imports, consolidation and optional AI advice. Unneeded modules are marked not applicable with a reason. Modules prevented from starting by a failure are marked not run. Imported/sample reports do not pretend to have a live execution timeline.
 
 ## Interpretation
 

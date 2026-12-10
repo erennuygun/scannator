@@ -23,3 +23,11 @@ Threat boundaries include malicious evidence, imported metadata, hostile website
 AI secrets never enter reports. Approved summaries are bound to report fingerprints and configuration generations. Responses are schema-checked text. The SDK bridge is separately started; account authentication/model transport belong to the provider CLI.
 
 Limits reduce resource exhaustion but do not guarantee safety for every malicious file. Notes may contain reviewer-entered sensitive data. Audit history is editable, unsigned local data.
+
+## Local lab capture boundary
+
+Local Juice Shop mode accepts only HTTP loopback roots with an explicit non-privileged port. Hostnames are not resolved to external addresses: localhost is normalized to a literal loopback IP and the transport dials that validated address directly, without proxies. Redirects, arbitrary paths, credentials, queries and linked resources are rejected. Headers are bounded at 32 KiB and the response body at 2 MiB; a recognized application marker is required before analysis.
+
+The worker captures one ordinary response, records real progress, and passes that saved representation to the existing parsers. Notes distinguish this live local capture from offline evidence. There are no custom request headers or methods exposed to the UI.
+
+AI diagnostics validate the same provider settings and response bounds as advisory requests. Connection checks make no inference call. Model checks send only a fixed synthetic indicator and leave the report and saved AI settings unchanged.

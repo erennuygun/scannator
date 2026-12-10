@@ -110,6 +110,8 @@ func fingerprint(value *report.Report) string {
 }
 func (s *Server) aiEndpoint(w http.ResponseWriter, r *http.Request) {
 	switch {
+	case r.URL.Path == "/api/ai/test" && r.Method == "POST":
+		s.testAI(w, r)
 	case r.URL.Path == "/api/ai/settings" && r.Method == "GET":
 		s.mu.RLock()
 		value := s.publicAI()
@@ -185,7 +187,7 @@ func (s *Server) aiEndpoint(w http.ResponseWriter, r *http.Request) {
 		}
 		data, _ := json.Marshal(items)
 		body := map[string]any{"model": s.ai.Model, "messages": []map[string]string{{"role": "system", "content": aiSystem}, {"role": "user", "content": string(data)}}, "stream": false}
-		destination := s.ai.Endpoint + "/v1/chat/completions"
+		destination := aiDestination(s.ai)
 		if s.ai.Provider == "ollama" {
 			destination = s.ai.Endpoint + "/api/chat"
 			body["format"] = "json"

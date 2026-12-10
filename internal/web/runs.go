@@ -30,6 +30,7 @@ type Run struct {
 	ID         string             `json:"id"`
 	Name       string             `json:"name"`
 	Mode       string             `json:"mode"`
+	Target     string             `json:"target,omitempty"`
 	Status     string             `json:"status"`
 	StartedAt  time.Time          `json:"started_at"`
 	FinishedAt time.Time          `json:"finished_at,omitempty"`
@@ -130,6 +131,30 @@ func (s *Server) progress(id string, event analyze.Progress) {
 	}
 }
 func (s *Server) startRun(inputs []analyze.Input, options analyze.Options) (*Run, error) {
+	return s.startRunMode(inputs, options, "evidence")
+}
+func (s *Server) startRunMode(inputs []analyze.Input, options analyze.Options, mode string) (*Run, error) {
+	if mode != "evidence" && mode != "local-lab" {
+		return nil, errors.New("choose saved evidence or a local lab check")
+	}
+	total := len(inputs)
+	if mode == "local-lab" {
+		target, err := localLabURL(options.BaseURL)
+		if err != nil {
+			return nil, err
+		}
+		options.BaseURL = target.String()
+		options.Scope.Include = []string{target.Hostname()}
+		options.Scope.Exclude = nil
+		size := 0
+		for _, input := range inputs {
+			size += len(input.Data)
+		}
+		if size > analyze.MaxTotalBytes-analyze.MaxFileBytes {
+			return nil, errors.New("local lab checks accept at most 24 MiB of additional evidence")
+		}
+		total++
+	}
 	if err := analyze.ValidateScope(options.Scope); err != nil {
 		return nil, err
 	}
@@ -139,13 +164,16 @@ func (s *Server) startRun(inputs []analyze.Input, options analyze.Options) (*Run
 		return nil, errors.New("an analysis is already running")
 	}
 	s.mu.Lock()
-	run := s.newRunLocked(options.Scope.Name, "evidence", len(inputs))
+	run := s.newRunLocked(options.Scope.Name, mode, total)
 	if run == nil {
 		s.mu.Unlock()
 		<-s.work
 		return nil, errors.New("could not create analysis ID")
 	}
 	run.Status = "running"
+	if mode == "local-lab" {
+		run.Target = options.BaseURL
+	}
 	s.activeRunID = run.ID
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	s.cancels[run.ID] = cancel
@@ -161,11 +189,26 @@ func (s *Server) startRun(inputs []analyze.Input, options analyze.Options) (*Run
 	}
 	initial := copyRun(run, false)
 	s.mu.Unlock()
-	s.progress(run.ID, analyze.Progress{At: time.Now().UTC(), ModuleID: "ingestion", State: "completed", Detail: "Validated evidence intake", Total: len(inputs)})
+	s.progress(run.ID, analyze.Progress{At: time.Now().UTC(), ModuleID: "ingestion", State: "completed", Detail: "Validated evidence intake", Total: total})
 	go func() {
 		defer func() { cancel(); <-s.work }()
 		options.Progress = func(event analyze.Progress) { s.progress(run.ID, event) }
-		result, err := analyze.AnalyzeContext(ctx, inputs, options)
+		var result report.Report
+		var err error
+		if mode == "local-lab" {
+			var captured analyze.Input
+			captured, err = captureLocalLab(ctx, options.BaseURL, options.Progress)
+			if err == nil {
+				inputs = append([]analyze.Input{captured}, inputs...)
+			}
+		}
+		if err == nil {
+			result, err = analyze.AnalyzeContext(ctx, inputs, options)
+		}
+		if err == nil && mode == "local-lab" {
+			result.Notes[0] = "Local lab check: one ordinary GET of " + options.BaseURL + " supplied the captured HTTP document."
+			result.Notes = append(result.Notes, "No linked scripts, API endpoints or exploit payloads were requested. Additional source files, if any, were supplied by the reviewer.")
+		}
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		current := s.runs[run.ID]
@@ -197,12 +240,18 @@ func (s *Server) startRun(inputs []analyze.Input, options analyze.Options) (*Run
 		for i := range current.Modules {
 			module := &current.Modules[i]
 			if module.State == "queued" {
-				module.State = "skipped"
+				if current.Status == "failed" || current.Status == "cancelled" {
+					module.State = "not_run"
+					module.Detail = "Analysis stopped before this module started. Inspect the run error."
+				} else {
+					module.State = "not_applicable"
+					module.Detail = unusedModuleReason(module.ID, mode)
+				}
 			}
 			if module.State == "running" {
 				module.State = current.Status
 			}
-			if module.Errors > 0 && current.Status != "cancelled" {
+			if module.Errors > 0 && current.Status == "completed_with_errors" {
 				module.State = "completed_with_errors"
 			}
 		}
@@ -228,7 +277,8 @@ func (s *Server) commitNew(value report.Report, mode string) error {
 		run.Status = "completed_with_errors"
 	}
 	for i := range run.Modules {
-		run.Modules[i].State = "skipped"
+		run.Modules[i].State = "not_run"
+		run.Modules[i].Detail = unusedModuleReason(run.Modules[i].ID, mode)
 	}
 	s.currentRunID = run.ID
 	if err := s.commitLocked(value); err != nil {
@@ -301,8 +351,15 @@ func readWorkspace(name string) (*workspaceDocument, error) {
 		seen[run.ID] = true
 		run.Name = report.Clean(report.Redact(run.Name), 160)
 		run.Error = report.Clean(report.Redact(run.Error), 500)
+		if run.Target != "" {
+			target, err := localLabURL(run.Target)
+			if err != nil {
+				return nil, errors.New("invalid saved local lab target")
+			}
+			run.Target = target.String()
+		}
 		switch run.Mode {
-		case "evidence", "sample", "import", "opened-report", "restored":
+		case "evidence", "local-lab", "sample", "import", "opened-report", "restored":
 		default:
 			run.Mode = "restored"
 		}
@@ -350,7 +407,7 @@ func readWorkspace(name string) (*workspaceDocument, error) {
 }
 func cleanModuleState(value string) string {
 	switch value {
-	case "running", "completed", "completed_with_errors", "failed", "cancelled", "skipped", "interrupted", "progress":
+	case "running", "completed", "completed_with_errors", "failed", "cancelled", "skipped", "interrupted", "progress", "not_applicable", "not_run", "disabled":
 		return value
 	}
 	return "queued"

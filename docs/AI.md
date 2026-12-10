@@ -40,3 +40,12 @@ Enter a base URL, model and optional key. Scannator appends `/v1/chat/completion
 Provider usage may incur charges. Scannator has no paid feature or cloud backend.
 
 Official references: [Codex SDK](https://github.com/openai/codex/tree/main/sdk/typescript), [Claude SDK](https://code.claude.com/docs/en/agent-sdk/typescript), [Ollama](https://docs.ollama.com/api/chat), [Chat Completions](https://developers.openai.com/api/reference/resources/chat).
+
+## Connection diagnostics
+
+Settings provides two separate checks using the current form fields, without enabling AI or modifying a report:
+
+- **Test connection** checks authentication and model discovery. SDK bridges additionally report the installed CLI version; this does not verify provider sign-in.
+- **Test model response** sends one fixed synthetic indicator and requires a valid structured model response. It contains no project information and may use your provider allowance.
+
+Changing provider, endpoint, model or key resets the displayed test state. Diagnostics show failures inline instead of presenting an untested configuration as connected.

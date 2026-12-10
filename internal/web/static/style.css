@@ -877,7 +877,7 @@ label {
   color: #a5b8d1;
   margin-bottom: 18px;
 }
-label > input:not([type="file"]),
+label > input:not([type="file"]):not([type="checkbox"]),
 label > textarea,
 label > select {
   display: block;
@@ -1609,4 +1609,122 @@ textarea {
   .detail-content {
     padding: 16px;
   }
+}
+
+.check-label {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: #172535;
+  cursor: pointer;
+  color: #edf4ff;
+}
+.check-label > input[type="checkbox"] {
+  display: inline-block;
+  flex: 0 0 19px;
+  width: 19px;
+  height: 19px;
+  min-width: 19px;
+  margin: 0;
+  padding: 0;
+}
+.check-label > span {
+  display: block;
+  min-width: 0;
+}
+.check-label strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 550;
+}
+.check-label small {
+  display: block;
+  font-size: 11px;
+  color: #afbed2;
+  margin-top: 5px;
+  line-height: 1.7;
+}
+.connection-panel {
+  padding: 20px;
+  background: #0c1723;
+  border: 1px solid #35516a;
+  border-radius: 9px;
+  margin-bottom: 22px;
+}
+.connection-panel .card-heading {
+  margin-bottom: 10px;
+}
+.connection-panel h3 {
+  margin: 0;
+  font-size: 13px;
+}
+.connection-panel p {
+  color: #b5c7da;
+  font-size: 12px;
+  line-height: 1.8;
+}
+.connection-panel small {
+  display: block;
+  color: #a7bad0;
+  font-size: 11px;
+  margin-top: 13px;
+  line-height: 1.8;
+}
+.connection-panel.success {
+  border-color: #639f8e;
+}
+.connection-panel.failure {
+  border-color: var(--high);
+}
+.workspace-context {
+  padding: 17px 20px;
+  border: 1px solid #3e6470;
+  border-left: 3px solid var(--accent);
+  background: #13252c;
+  border-radius: 8px;
+  margin: -3px 0 26px;
+}
+.workspace-context.sample {
+  border-color: #7c6841;
+  border-left-color: var(--medium);
+  background: #2b251a;
+}
+.workspace-context strong {
+  display: block;
+  color: #d9e9ed;
+  font-size: 12px;
+}
+.workspace-context p {
+  color: #afc0d0;
+  font-size: 11px;
+  margin: 7px 0 0;
+  line-height: 1.8;
+}
+.sdk-help {
+  margin-bottom: 20px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.sdk-help summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 12px;
+}
+.sdk-help p {
+  color: #a9bdd3;
+  line-height: 1.9;
+  font-size: 11px;
+}
+.module-card.state-not_applicable,
+.module-card.state-not_run {
+  border-style: dashed;
+}
+.module-card.state-not_applicable .module-state,
+.module-card.state-not_run .module-state {
+  color: #bac7d8;
+}
+.module-card.state-not_applicable p,
+.module-card.state-not_run p {
+  color: #9eafc5;
 }

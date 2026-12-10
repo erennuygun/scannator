@@ -78,3 +78,17 @@ Run `scannator help` for flags. Core commands are `init`, `analyze`, `import`, `
 Exit codes: 0 success; 1 invalid input/operational error; 2 an open finding meets `--fail-on`; 3 incomplete artifact coverage. Source patterns and imported findings are not verified by those exit codes.
 
 Version 1 `dir`/`sub` commands and old report schemas are not supported.
+
+## Run a real local Juice Shop check
+
+Start an official Juice Shop instance bound to loopback, then choose **Start analysis → Local Juice Shop check**. Enter its root URL and optionally attach the instance's package manifest/lockfile or saved source. The check captures one real response, reads its HTML/headers/cookies and records actual module execution.
+
+For example, the official image can run at a free local port:
+
+```sh
+docker run -d --name scannator-juice-shop-lab -p 127.0.0.1:3001:3000 bkimminich/juice-shop:v20.5.0
+```
+
+Enter `http://127.0.0.1:3001/`. Only loopback HTTP root URLs are accepted. This mode does not verify runtime XSS, injection or business-logic vulnerabilities.
+
+**Tools & modules** shows capability readiness separately from use in the selected run. Unused modules explain what input was missing. Sample/imported workspaces are visibly labeled and do not pretend to have executed tools.

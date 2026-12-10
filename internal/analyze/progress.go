@@ -20,6 +20,7 @@ type Progress struct {
 
 func Modules() []Module {
 	return []Module{
+		{"lab-capture", "Local Juice Shop capture", "Read one loopback root document using a normal GET; no crawling or exploit probes.", "built-in"},
 		{"ingestion", "Evidence intake", "Validate scope, artifact types and size limits.", "built-in"},
 		{"capture-review", "Capture reader", "Read supplied HAR and HTTP response evidence.", "built-in"},
 		{"secret-review", "Sensitive data review", "Identify credential patterns without retaining matched values.", "built-in"},

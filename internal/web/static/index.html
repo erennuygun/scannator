@@ -103,6 +103,10 @@
             </button>
           </div>
 
+          <div id="workspace-context" class="workspace-context" hidden>
+            <strong id="workspace-context-title"></strong>
+            <p id="workspace-context-note"></p>
+          </div>
           <section id="view-overview" class="view">
             <div id="empty-state" class="empty-state">
               <div class="empty-orbit" aria-hidden="true"><span>◈</span></div>
@@ -341,8 +345,13 @@
               </details>
               <form id="ai-settings-form">
                 <label class="check-label"
-                  ><input id="ai-enabled" type="checkbox" />Enable AI advisory
-                  for this session</label
+                  ><input id="ai-enabled" type="checkbox" /><span
+                    ><strong>Enable AI advisory</strong
+                    ><small
+                      >Allow review previews in this session. Nothing is sent
+                      automatically.</small
+                    ></span
+                  ></label
                 >
                 <div class="form-grid">
                   <label
@@ -362,7 +371,8 @@
                   /></label>
                 </div>
                 <label
-                  >Provider base URL<input
+                  ><span id="ai-endpoint-label">Provider base URL</span
+                  ><input
                     id="ai-endpoint"
                     type="url"
                     placeholder="http://localhost:11434 or https://provider.example"
@@ -373,7 +383,8 @@
                   ></label
                 >
                 <label
-                  >API key <span class="optional">optional</span
+                  ><span id="ai-key-label">API key</span>
+                  <span id="ai-key-optional" class="optional">optional</span
                   ><input
                     id="ai-key"
                     type="password"
@@ -381,10 +392,47 @@
                     maxlength="4096"
                     placeholder="Kept in memory for this session only"
                 /></label>
-                <label class="check-label"
-                  ><input id="ai-clear-key" type="checkbox" />Clear the current
-                  API key</label
+                <p id="ai-provider-help" class="section-note"></p>
+                <label id="ai-clear-key-row" class="check-label" hidden
+                  ><input id="ai-clear-key" type="checkbox" /><span
+                    ><strong>Remove the stored session key</strong
+                    ><small
+                      >Clear the key currently held in memory when
+                      saving.</small
+                    ></span
+                  ></label
                 >
+                <div class="connection-panel">
+                  <div class="card-heading">
+                    <h3>Connection diagnostics</h3>
+                    <span id="ai-test-state" class="pill">Not tested</span>
+                  </div>
+                  <p id="ai-test-result" role="status">
+                    Test the endpoint and credentials first, then check an
+                    actual model response. Tests use the fields above and do not
+                    enable AI.
+                  </p>
+                  <div class="button-row">
+                    <button
+                      id="ai-test-connection"
+                      class="button quiet"
+                      type="button"
+                    >
+                      Test connection</button
+                    ><button
+                      id="ai-test-model"
+                      class="button quiet"
+                      type="button"
+                    >
+                      Test model response
+                    </button>
+                  </div>
+                  <small
+                    >Connection test lists models without inference. Model test
+                    sends one synthetic indicator, with no project data;
+                    provider usage may apply.</small
+                  >
+                </div>
                 <div
                   id="ai-settings-error"
                   class="notice error"
@@ -512,7 +560,7 @@
         <div class="dialog-heading">
           <div>
             <div class="eyebrow">NEW ANALYSIS</div>
-            <h2 id="analysis-title">Bring your evidence together.</h2>
+            <h2 id="analysis-title">Start a check.</h2>
           </div>
           <button
             type="button"
@@ -522,6 +570,28 @@
             ×
           </button>
         </div>
+        <label
+          >Analysis mode<select id="analysis-mode">
+            <option value="local-lab">
+              Local Juice Shop check · live HTTP evidence
+            </option>
+            <option value="evidence">Saved evidence analysis · offline</option>
+          </select></label
+        >
+        <div id="lab-controls">
+          <label
+            >Local Juice Shop URL<input
+              id="lab-url"
+              type="url"
+              value="http://127.0.0.1:3000/"
+              placeholder="http://127.0.0.1:3000/"
+          /></label>
+          <p class="notice">
+            Reads one local root page using a normal GET, then analyzes its
+            HTML, headers and cookies. No crawling, linked-resource downloads or
+            vulnerability payloads. Additional source files are optional.
+          </p>
+        </div>
         <div class="form-grid">
           <label
             >Project name<input
@@ -529,7 +599,7 @@
               maxlength="160"
               required
               placeholder="Client application review" /></label
-          ><label
+          ><label class="offline-field"
             >Page context URL <span class="optional">optional</span
             ><input
               id="base-url"
@@ -538,7 +608,7 @@
               placeholder="https://app.example.test"
           /></label>
         </div>
-        <label
+        <label class="offline-field"
           >Included hosts<textarea
             id="include-hosts"
             rows="2"
@@ -549,7 +619,7 @@
             >One hostname per line or comma. Wildcards must be explicit.</span
           ></label
         >
-        <label
+        <label class="offline-field"
           >Excluded hosts <span class="optional">optional</span
           ><input id="exclude-hosts" placeholder="billing.example.test"
         /></label>
@@ -568,7 +638,10 @@
         <div id="analysis-error" class="notice error" role="alert" hidden></div>
         <div class="dialog-footer">
           <p>
-            Sources are inspected as data and are never rendered or executed.
+            <span id="analysis-mode-note"
+              >Local lab mode captures one response. Selected files are
+              inspected as data.</span
+            >
           </p>
           <button id="analyze-submit" class="button primary" type="submit">
             Start analysis →

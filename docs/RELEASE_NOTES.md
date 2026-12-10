@@ -1,17 +1,12 @@
-# Scannator 2.0.0-beta.1
+# Scannator 2.0.0-beta.2
 
-A local workspace for supplied web application security evidence.
+- Readable checkbox labels and provider-specific SDK setup guidance.
+- Separate endpoint/credential and actual model-response diagnostics.
+- A local Juice Shop check that captures one real loopback HTTP root response.
+- Explicit sample/import labels; module readiness is separate from run usage.
+- Reasons for unused modules and remembered local run targets.
+- Real local lab validation: HTTP capture plus the container's package manifests.
 
-- Go CLI, loopback dashboard and sandboxed Electron desktop.
-- Saved source, HAR/HTTP, packages and DNS evidence.
-- Existing Nuclei JSONL/SARIF imports.
-- Real module activity, history and coverage gaps.
-- Grouped findings, inline details, conditional impact, remediation/references.
-- Manual verification, triage and audit history.
-- JSON, self-contained HTML, Markdown and SARIF exports.
-- Optional Codex/Claude SDK, Ollama and OpenAI-compatible advice with explicit approval.
-- Reproducible offline Juice Shop static benchmark.
+Local lab mode is limited to normal root-document retrieval and evidence review. It does not crawl or perform exploit verification. External scanners remain report importers. AI tests do not send project data or change findings.
 
-This beta is an evidence assistant. It does not perform a full pentest, verify exploits or launch scanners. Patterns/imports start unverified. Version 1 probing commands and formats are retired.
-
-Portable archives/checksums are attached when published. Builds are unsigned unless stated otherwise. The SDK bridge is separately installed optional source tooling.
+Portable builds are unsigned unless stated otherwise. The SDK bridge is optional source tooling and needs a compatible installed, signed-in CLI.

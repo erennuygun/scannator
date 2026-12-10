@@ -131,6 +131,7 @@ const viewMeta = {
   ],
 };
 function navigate(view) {
+  const changed = state.view !== view;
   state.view = view;
   for (const section of document.querySelectorAll(".view"))
     section.hidden = section.id !== "view-" + view;
@@ -144,6 +145,7 @@ function navigate(view) {
       : meta[1];
   byId("page-description").textContent = meta[2];
   renderView();
+  if (changed) window.scrollTo(0, 0);
 }
 function setReport(report) {
   state.report = report;
@@ -155,6 +157,59 @@ function setReport(report) {
   byId("export-toggle").disabled = !report;
   navigate(state.view);
 }
+function renderWorkspaceContext() {
+  const run =
+    state.view === "live" && state.run
+      ? state.run
+      : state.runs.find((value) => value.id === state.meta?.current_run);
+  const box = byId("workspace-context");
+  box.hidden = !run;
+  if (!run) return;
+  const labels = {
+    sample: [
+      "SAMPLE WORKSPACE · No live scan was performed",
+      "These findings come from built-in demonstration files. Use Start analysis → Local Juice Shop check to collect real local HTTP evidence.",
+    ],
+    "local-lab": [
+      "LIVE LOCAL LAB CHECK",
+      "A real loopback HTTP response was captured and analyzed. Findings remain review indicators; no exploit verification was attempted.",
+    ],
+    evidence: [
+      "SAVED EVIDENCE ANALYSIS",
+      "These modules processed supplied files. No target requests were made during this analysis.",
+    ],
+    import: [
+      "IMPORTED REPORT",
+      "The report was opened for review. Its original tools were not executed again.",
+    ],
+    "opened-report": [
+      "OPENED REPORT",
+      "The report was opened for review. No analysis was replayed.",
+    ],
+    restored: [
+      "RESTORED REPORT",
+      "This saved report has no recorded execution timeline.",
+    ],
+  };
+  let label = labels[run.mode] || labels.restored;
+  if (running(run)) {
+    label = [
+      "ANALYSIS IN PROGRESS",
+      run.mode === "local-lab"
+        ? "Collecting one local root response and processing evidence. Follow the module activity below for the actual outcome."
+        : "Processing supplied evidence. Follow the module activity below for the actual outcome.",
+    ];
+  } else if (["failed", "cancelled"].includes(run.status)) {
+    label = [
+      "ANALYSIS " + words(run.status).toUpperCase(),
+      "This run did not produce a completed report. Inspect the recorded error and module activity before starting again.",
+    ];
+  }
+  box.className =
+    "workspace-context" + (run.mode === "sample" ? " sample" : "");
+  byId("workspace-context-title").textContent = label[0];
+  byId("workspace-context-note").textContent = label[1];
+}
 function badge(value) {
   return element(
     "span",
@@ -163,6 +218,7 @@ function badge(value) {
   );
 }
 function renderView() {
+  renderWorkspaceContext();
   if (state.view === "overview") renderOverview();
   if (state.view === "findings") renderFindings();
   if (state.view === "assets") renderAssets();
@@ -716,11 +772,22 @@ function renderMeta() {
 }
 function openAnalysis() {
   notice("analysis-error", "");
-  if (state.report) {
-    byId("project-name").value = state.report.project;
+  const run =
+    state.view === "live" && state.run
+      ? state.run
+      : state.runs.find((value) => value.id === state.meta?.current_run);
+  const sample = !run || run.mode === "sample";
+  byId("analysis-mode").value =
+    run?.mode === "evidence" ? "evidence" : "local-lab";
+  byId("project-name").value = sample ? "Juice Shop local check" : run.name;
+  if (run?.target) byId("lab-url").value = run.target;
+  if (state.report && !sample) {
     byId("include-hosts").value = state.report.scope.include.join("\n");
     byId("exclude-hosts").value = (state.report.scope.exclude || []).join("\n");
   }
+  selectFiles([]);
+  byId("artifact-files").value = "";
+  updateAnalysisMode();
   byId("analysis-dialog").showModal();
 }
 function selectFiles(files) {
@@ -758,18 +825,32 @@ function hostList(value) {
 async function analyzeEvidence(event) {
   event.preventDefault();
   notice("analysis-error", "");
-  if (!state.files.length) {
+  const mode = byId("analysis-mode").value;
+  if (mode === "evidence" && !state.files.length) {
     notice("analysis-error", "Choose at least one evidence file.");
     return;
   }
+  let base = byId(mode === "local-lab" ? "lab-url" : "base-url").value.trim();
+  let included = hostList(byId("include-hosts").value);
+  if (mode === "local-lab") {
+    try {
+      included = [
+        new URL(base).hostname.replaceAll("[", "").replaceAll("]", ""),
+      ];
+    } catch {
+      notice("analysis-error", "Enter a valid local Juice Shop URL.");
+      return;
+    }
+  }
   const scope = {
     name: byId("project-name").value.trim(),
-    include: hostList(byId("include-hosts").value),
-    exclude: hostList(byId("exclude-hosts").value),
+    include: included,
+    exclude: mode === "local-lab" ? [] : hostList(byId("exclude-hosts").value),
   };
   const form = new FormData();
   form.append("scope", JSON.stringify(scope));
-  form.append("base_url", byId("base-url").value.trim());
+  form.append("base_url", base);
+  form.append("mode", mode);
   for (const file of state.files) form.append("files", file, file.name);
   byId("analyze-submit").disabled = true;
   byId("analyze-submit").textContent = "Analyzing evidence…";
@@ -788,7 +869,7 @@ async function analyzeEvidence(event) {
     notice("analysis-error", error.message);
   } finally {
     byId("analyze-submit").disabled = false;
-    byId("analyze-submit").textContent = "Start analysis →";
+    updateAnalysisMode();
   }
 }
 function openFinding(id) {
@@ -990,6 +1071,7 @@ async function refreshRuns() {
     state.run = runs.find((run) => run.id === state.runID) || null;
     if (!state.run) state.runID = null;
   }
+  renderWorkspaceContext();
   if (meta.current_run && previous !== meta.current_run)
     setReport(await jsonAPI("/api/report"));
   if (["live", "runs", "tools"].includes(state.view)) renderView();
@@ -1020,7 +1102,8 @@ function renderRun() {
     dateTime(run.started_at) +
     (run.finished_at && !run.finished_at.startsWith("0001-")
       ? " · Finished " + dateTime(run.finished_at)
-      : "");
+      : "") +
+    (run.target ? " · Target " + run.target : "");
   byId("run-progress-bar").style.width =
     (run.total ? Math.min(100, (run.processed / run.total) * 100) : 0) + "%";
   byId("run-summary").textContent =
@@ -1042,8 +1125,10 @@ function renderRun() {
   notice("run-error", run.error || "");
   const grid = byId("module-grid");
   clear(grid);
-  for (const module of run.modules)
-    grid.append(moduleCard(module, module.state));
+  for (const module of run.modules) {
+    const normalized = moduleState(module, run);
+    grid.append(moduleCard(normalized, normalized.state));
+  }
   const events = byId("event-list");
   clear(events);
   for (const event of (run.events || []).slice().reverse()) {
@@ -1072,7 +1157,11 @@ function renderRun() {
     Math.min(150, run.events?.length || 0) + " recent events";
 }
 function moduleCard(module, status) {
-  const card = element("article", null, "module-card state-" + status);
+  const card = element(
+    "article",
+    null,
+    "module-card state-" + status.replaceAll(" ", "_"),
+  );
   const head = element("div", null, "module-top");
   head.append(
     element("span", module.kind.toUpperCase(), "eyebrow"),
@@ -1126,22 +1215,47 @@ function renderRuns() {
 function renderTools() {
   const list = byId("tool-list");
   clear(list);
-  const selected = state.runs.find((r) => r.id === state.meta.current_run);
+  const selected = state.runs.find((run) => run.id === state.meta.current_run);
   for (const module of state.meta.modules) {
-    const executed = selected?.modules.find((m) => m.id === module.id);
+    const used = selected?.modules.find((value) => value.id === module.id);
     let status =
-      executed?.state ||
-      (module.kind === "optional" && !state.ai?.enabled
-        ? "disabled"
-        : "available");
-    if (
-      module.id === "ai-review" &&
-      !state.ai?.enabled &&
-      (!executed || executed.state === "queued" || executed.state === "skipped")
-    )
-      status = "disabled";
-    list.append(moduleCard({ ...module, detail: executed?.detail }, status));
+      module.kind === "importer"
+        ? "import ready"
+        : module.kind === "optional"
+          ? state.ai?.enabled
+            ? "configured"
+            : "setup required"
+          : "ready";
+    let detail =
+      module.kind === "importer"
+        ? "Accepts existing Nuclei JSONL and SARIF. No scanner executable is launched."
+        : "";
+    if (used) {
+      const normalized = moduleState(used, selected);
+      detail +=
+        (detail ? " " : "") +
+        "Selected run: " +
+        words(normalized.state) +
+        ". " +
+        (normalized.detail || "");
+    }
+    list.append(moduleCard({ ...module, detail }, status));
   }
+}
+function moduleState(module, run) {
+  if (module.state !== "skipped") return module;
+  const sample = ["sample", "import", "opened-report", "restored"].includes(
+    run.mode,
+  );
+  return {
+    ...module,
+    state: sample ? "not_run" : "not_applicable",
+    detail:
+      module.detail ||
+      (sample
+        ? "Opened report; no live execution was recorded."
+        : "No matching evidence was supplied for this module."),
+  };
 }
 async function selectRun() {
   if (!state.runID) return;
@@ -1160,11 +1274,13 @@ async function loadAISettings() {
   state.ai = await jsonAPI("/api/ai/settings");
   const settings = state.ai;
   byId("ai-enabled").checked = settings.enabled;
-  byId("ai-provider").value = settings.provider || "ollama";
+  byId("ai-provider").value = settings.provider || "codex-sdk";
   byId("ai-endpoint").value = settings.endpoint || "";
-  byId("ai-model").value = settings.model || "";
+  byId("ai-model").value = settings.model || "default";
   byId("ai-key").value = "";
   byId("ai-clear-key").checked = false;
+  byId("ai-clear-key-row").hidden = !settings.has_key;
+  updateAIProviderFields();
   byId("ai-state").textContent = settings.enabled
     ? "Enabled for this session"
     : "Off";
@@ -1206,14 +1322,7 @@ byId("ai-settings-form").addEventListener("submit", async (event) => {
     await jsonAPI("/api/ai/settings", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        enabled: byId("ai-enabled").checked,
-        provider: byId("ai-provider").value,
-        endpoint: byId("ai-endpoint").value.trim(),
-        model: byId("ai-model").value.trim(),
-        api_key: byId("ai-key").value,
-        clear_key: byId("ai-clear-key").checked,
-      }),
+      body: JSON.stringify(aiFormSettings()),
     });
     await loadAISettings();
     toast("Session settings saved.");
@@ -1257,3 +1366,105 @@ byId("cancel-run").addEventListener("click", async () => {
 byId("select-run").addEventListener("click", selectRun);
 for (const button of document.querySelectorAll("[data-start]"))
   button.addEventListener("click", openAnalysis);
+
+function updateAnalysisMode() {
+  const lab = byId("analysis-mode").value === "local-lab";
+  byId("lab-controls").hidden = !lab;
+  byId("lab-url").required = lab;
+  byId("include-hosts").required = !lab;
+  for (const field of document.querySelectorAll(".offline-field"))
+    field.hidden = lab;
+  byId("analysis-mode-note").textContent = lab
+    ? "One real local HTTP response will be captured. Additional source files are optional."
+    : "Selected files are inspected as data; no URL is fetched.";
+  byId("analyze-submit").textContent = lab
+    ? "Run local lab check →"
+    : "Analyze saved evidence →";
+  if (!byId("project-name").value)
+    byId("project-name").value = lab
+      ? "Juice Shop local check"
+      : "Application evidence review";
+}
+function aiFormSettings() {
+  return {
+    enabled: byId("ai-enabled").checked,
+    provider: byId("ai-provider").value,
+    endpoint: byId("ai-endpoint").value.trim(),
+    model: byId("ai-model").value.trim(),
+    api_key: byId("ai-key").value,
+    clear_key: byId("ai-clear-key").checked,
+  };
+}
+function aiDraftChanged() {
+  byId("ai-test-state").textContent = "Not tested";
+  byId("ai-test-result").textContent =
+    "Settings changed. Test this configuration before using it.";
+  byId("ai-test-result")
+    .closest(".connection-panel")
+    .classList.remove("success", "failure");
+}
+async function testAIConnection(runModel) {
+  const connection = byId("ai-test-connection"),
+    model = byId("ai-test-model");
+  connection.disabled = true;
+  model.disabled = true;
+  byId("ai-test-state").textContent = runModel
+    ? "Testing model…"
+    : "Connecting…";
+  byId("ai-test-result").textContent = runModel
+    ? "Sending one synthetic indicator. No project data is included."
+    : "Checking endpoint, authentication and model discovery…";
+  const panel = byId("ai-test-result").closest(".connection-panel");
+  panel.classList.remove("success", "failure");
+  try {
+    const result = await jsonAPI("/api/ai/test", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ settings: aiFormSettings(), run_model: runModel }),
+    });
+    byId("ai-test-state").textContent = runModel
+      ? "Model response passed"
+      : "Connection passed";
+    byId("ai-test-result").textContent =
+      result.message + " (" + result.elapsed_ms + " ms)";
+    panel.classList.add("success");
+  } catch (error) {
+    byId("ai-test-state").textContent = "Test failed";
+    byId("ai-test-result").textContent = error.message;
+    panel.classList.add("failure");
+  } finally {
+    connection.disabled = false;
+    model.disabled = false;
+  }
+}
+byId("analysis-mode").addEventListener("change", updateAnalysisMode);
+byId("ai-provider").addEventListener("change", () => {
+  const sdk = ["codex-sdk", "claude-sdk"].includes(byId("ai-provider").value);
+  byId("ai-model").placeholder = sdk
+    ? "default or a model available in your CLI"
+    : "Installed or provider model name";
+  if (sdk && !byId("ai-model").value) byId("ai-model").value = "default";
+  aiDraftChanged();
+});
+for (const id of ["ai-endpoint", "ai-model", "ai-key"])
+  byId(id).addEventListener("input", aiDraftChanged);
+byId("ai-test-connection").addEventListener("click", () =>
+  testAIConnection(false),
+);
+byId("ai-test-model").addEventListener("click", () => testAIConnection(true));
+
+function updateAIProviderFields() {
+  const provider = byId("ai-provider").value;
+  const sdk = ["codex-sdk", "claude-sdk"].includes(provider);
+  byId("ai-key-label").textContent = sdk ? "Bridge session key" : "API key";
+  byId("ai-key-optional").textContent = sdk ? "required" : "optional";
+  byId("ai-endpoint-label").textContent = sdk
+    ? "Local bridge URL"
+    : "Provider base URL";
+  byId("ai-provider-help").textContent = sdk
+    ? "Start the matching SDK bridge, then copy its endpoint and session_key here. The bridge session key is separate from your provider login. Connection testing does not enable AI."
+    : "Enter your provider endpoint and model, then test the connection before enabling review.";
+}
+byId("ai-provider").addEventListener("change", updateAIProviderFields);
+
+byId("ai-clear-key").addEventListener("change", aiDraftChanged);

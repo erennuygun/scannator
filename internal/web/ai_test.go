@@ -137,3 +137,47 @@ func TestAIRejectsInventedResults(t *testing.T) {
 		t.Fatal("invented result accepted")
 	}
 }
+
+func TestConnectionDiagnosticsDoNotEnableOrSendEvidence(t *testing.T) {
+	s, token := testServer(t)
+	document, err := demoReport()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = s.commitNew(document, "sample"); err != nil {
+		t.Fatal(err)
+	}
+	before := fingerprint(s.snapshot())
+	var inference atomic.Int32
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == "GET" && r.URL.Path == "/api/tags" {
+			_ = json.NewEncoder(w).Encode(map[string]any{"models": []map[string]string{{"name": "fixture-model"}}})
+			return
+		}
+		inference.Add(1)
+		var body struct {
+			Messages []struct {
+				Content string `json:"content"`
+			} `json:"messages"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		if len(body.Messages) != 2 || !strings.Contains(body.Messages[1].Content, "00000000000000000000") || strings.Contains(body.Messages[1].Content, document.Project) {
+			t.Error("test transmitted report data")
+		}
+		content := "{\"reviews\":[{\"id\":\"00000000000000000000\",\"assessment\":\"needs_review\",\"confidence\":\"low\",\"reason\":\"Synthetic diagnostic only.\"}]}"
+		_ = json.NewEncoder(w).Encode(map[string]any{"message": map[string]string{"content": content}})
+	}))
+	defer provider.Close()
+	settings := map[string]any{"enabled": false, "provider": "ollama", "endpoint": provider.URL, "model": "fixture-model"}
+	response := postJSON(t, s, token, "/api/ai/test", map[string]any{"settings": settings, "run_model": false})
+	if response.StatusCode != 200 || inference.Load() != 0 {
+		t.Fatal("connection test triggered inference")
+	}
+	response = postJSON(t, s, token, "/api/ai/test", map[string]any{"settings": settings, "run_model": true})
+	if response.StatusCode != 200 || inference.Load() != 1 {
+		t.Fatal("model diagnostic failed")
+	}
+	if s.ai.Enabled || fingerprint(s.snapshot()) != before {
+		t.Fatal("test changed settings or report")
+	}
+}
