@@ -51,14 +51,15 @@ try {
   const indicators = report.findings.filter(
     (f) => f.rule === "source.dom-trust-bypass",
   );
-  const expected = files.map((file) => ({
-    file,
-    lines: readFileSync(path.join(source, file), "utf8")
-      .split("\n")
-      .flatMap((line, index) =>
-        line.includes("bypassSecurityTrustHtml(") ? [index + 1] : [],
-      ),
-  }));
+  // Reviewed source locations, fixed independently of the extraction rule.
+  if (revision !== "9fdb1f8f09d13bf12b18219ace3d8f7c3d77222f")
+    throw new Error(
+      "Use the documented benchmark revision; expected locations are revision-specific.",
+    );
+  const expected = [
+    { file: files[0], lines: [113, 146] },
+    { file: files[1], lines: [103] },
+  ];
   const missing = expected.flatMap(({ file, lines }) =>
     lines
       .filter(
