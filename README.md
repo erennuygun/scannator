@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="images/scannator.svg" alt="Scannator logo" width="96" height="96" />
+<img src="desktop/icons/scannator.png" alt="Scannator radar icon" width="128" height="128" />
 
 # Scannator
 

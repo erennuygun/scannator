@@ -37,6 +37,7 @@ function openWindow(startup) {
     minWidth: 860,
     minHeight: 650,
     title: "Scannator",
+    icon: path.join(__dirname, "icons", "scannator.png"),
     backgroundColor: "#0c1018",
     show: false,
     webPreferences: {

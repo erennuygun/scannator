@@ -17,6 +17,12 @@ const core = path.join(
   process.platform === "win32" ? "scannator.exe" : "scannator",
 );
 if (!existsSync(core)) throw new Error("Run npm run stage before packaging.");
+const iconExtension = { darwin: "icns", win32: "ico", linux: "png" }[
+  process.platform
+];
+if (!iconExtension) throw new Error("Unsupported packaging platform.");
+const icon = path.join(desktop, "icons", "scannator." + iconExtension);
+if (!existsSync(icon)) throw new Error("The application icon is missing.");
 const output = await packager({
   dir: desktop,
   out: path.join(desktop, "dist"),
@@ -27,6 +33,7 @@ const output = await packager({
   appBundleId: "com.erennuygun.scannator",
   appCategoryType: "public.app-category.developer-tools",
   executableName: "Scannator",
+  icon,
   overwrite: true,
   asar: true,
   extraResource: [
