@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -40,6 +41,7 @@ type Finding struct {
 	Impact       string       `json:"impact"`
 	Verification string       `json:"verification"`
 	References   []string     `json:"references"`
+	Sources      []string     `json:"sources,omitempty"`
 	Audit        []AuditEntry `json:"audit,omitempty"`
 	AIReview     *AIReview    `json:"ai_review,omitempty"`
 }
@@ -74,6 +76,73 @@ type DNSRecord struct {
 	Source  string `json:"source"`
 }
 
+type PortState struct {
+	Port     int    `json:"port"`
+	Service  string `json:"service,omitempty"`
+	Severity string `json:"severity,omitempty"`
+}
+
+type ToolExecution struct {
+	Name       string `json:"name"`
+	Version    string `json:"version,omitempty"`
+	Status     string `json:"status"`
+	Detail     string `json:"detail,omitempty"`
+	Findings   int    `json:"findings"`
+	DurationMS int64  `json:"duration_ms,omitempty"`
+}
+
+type ScanAISummary struct {
+	Summary     string    `json:"summary"`
+	TopRisks    []string  `json:"top_risks,omitempty"`
+	NextSteps   []string  `json:"next_steps,omitempty"`
+	Model       string    `json:"model"`
+	GeneratedAt time.Time `json:"generated_at"`
+}
+
+type Library struct {
+	Name      string `json:"name"`
+	Package   string `json:"package,omitempty"`
+	Version   string `json:"version"`
+	Ecosystem string `json:"ecosystem,omitempty"`
+	Vendor    string `json:"vendor,omitempty"`
+	Product   string `json:"product,omitempty"`
+	Source    string `json:"source,omitempty"`
+}
+
+type Advisory struct {
+	ID        string   `json:"id"`
+	Aliases   []string `json:"aliases,omitempty"`
+	Source    string   `json:"source"`
+	Title     string   `json:"title"`
+	Summary   string   `json:"summary"`
+	Severity  string   `json:"severity"`
+	Score     float64  `json:"score,omitempty"`
+	CWE       string   `json:"cwe,omitempty"`
+	Library   string   `json:"library"`
+	Version   string   `json:"version"`
+	Ecosystem string   `json:"ecosystem,omitempty"`
+	Fixed     string   `json:"fixed,omitempty"`
+	URL       string   `json:"url"`
+}
+
+type ScanInfo struct {
+	Target       string          `json:"target"`
+	Host         string          `json:"host"`
+	Profile      string          `json:"profile"`
+	ResolvedIPs  []string        `json:"resolved_ips,omitempty"`
+	OpenPorts    []PortState     `json:"open_ports,omitempty"`
+	Technologies []string        `json:"technologies,omitempty"`
+	Libraries    []Library       `json:"libraries,omitempty"`
+	TLSVersion   string          `json:"tls_version,omitempty"`
+	TLSCipher    string          `json:"tls_cipher,omitempty"`
+	Tools        []ToolExecution `json:"tools,omitempty"`
+	Requests     int             `json:"requests"`
+	PagesCrawled int             `json:"pages_crawled"`
+	StartedAt    time.Time       `json:"started_at,omitempty"`
+	FinishedAt   time.Time       `json:"finished_at,omitempty"`
+	AISummary    *ScanAISummary  `json:"ai_summary,omitempty"`
+}
+
 type Report struct {
 	SchemaVersion string         `json:"schema_version"`
 	Project       string         `json:"project"`
@@ -84,9 +153,11 @@ type Report struct {
 	Assets        []Asset        `json:"assets"`
 	Dependencies  []Dependency   `json:"dependencies"`
 	DNSRecords    []DNSRecord    `json:"dns_records"`
+	Advisories    []Advisory     `json:"advisories,omitempty"`
 	Notes         []string       `json:"notes"`
 	Errors        []string       `json:"errors,omitempty"`
 	Groups        []FindingGroup `json:"groups"`
+	Scan          *ScanInfo      `json:"scan,omitempty"`
 }
 
 func (r Report) Copy() Report {
@@ -97,6 +168,7 @@ func (r Report) Copy() Report {
 	for i := range r.Findings {
 		f := &r.Findings[i]
 		f.References = append([]string{}, f.References...)
+		f.Sources = append([]string{}, f.Sources...)
 		f.Audit = append([]AuditEntry{}, f.Audit...)
 		if f.AIReview != nil {
 			value := *f.AIReview
@@ -110,8 +182,27 @@ func (r Report) Copy() Report {
 	r.Assets = append([]Asset{}, r.Assets...)
 	r.Dependencies = append([]Dependency{}, r.Dependencies...)
 	r.DNSRecords = append([]DNSRecord{}, r.DNSRecords...)
+	r.Advisories = append([]Advisory{}, r.Advisories...)
+	for i := range r.Advisories {
+		r.Advisories[i].Aliases = append([]string{}, r.Advisories[i].Aliases...)
+	}
 	r.Notes = append([]string{}, r.Notes...)
 	r.Errors = append([]string{}, r.Errors...)
+	if r.Scan != nil {
+		scan := *r.Scan
+		scan.ResolvedIPs = append([]string{}, r.Scan.ResolvedIPs...)
+		scan.OpenPorts = append([]PortState{}, r.Scan.OpenPorts...)
+		scan.Technologies = append([]string{}, r.Scan.Technologies...)
+		scan.Libraries = append([]Library{}, r.Scan.Libraries...)
+		scan.Tools = append([]ToolExecution{}, r.Scan.Tools...)
+		if r.Scan.AISummary != nil {
+			summary := *r.Scan.AISummary
+			summary.TopRisks = append([]string{}, r.Scan.AISummary.TopRisks...)
+			summary.NextSteps = append([]string{}, r.Scan.AISummary.NextSteps...)
+			scan.AISummary = &summary
+		}
+		r.Scan = &scan
+	}
 	return r
 }
 
@@ -204,6 +295,9 @@ func (r *Report) Add(f Finding) {
 	if f.Source == "" {
 		f.Source = "static"
 	}
+	if len(f.Sources) == 0 {
+		f.Sources = []string{f.Source}
+	}
 	if f.ID == "" {
 		f.ID = Digest(fmt.Sprintf("%s\x00%s\x00%d\x00%s\x00%s", f.Rule, f.Artifact, f.Line, f.URL, f.Evidence))[:20]
 	}
@@ -211,15 +305,7 @@ func (r *Report) Add(f Finding) {
 }
 
 func (r *Report) Finalize() {
-	seenFindings := make(map[string]bool)
-	findings := make([]Finding, 0, len(r.Findings))
-	for _, f := range r.Findings {
-		if !seenFindings[f.ID] {
-			findings = append(findings, f)
-			seenFindings[f.ID] = true
-		}
-	}
-	r.Findings = findings
+	r.Findings = consolidate(r.Findings)
 	r.group()
 	sort.SliceStable(r.Findings, func(i, j int) bool {
 		a, b := r.Findings[i], r.Findings[j]
@@ -240,4 +326,120 @@ func (r *Report) Finalize() {
 	sort.Slice(assets, func(i, j int) bool { return assets[i].URL < assets[j].URL })
 	r.Assets = assets
 	sort.Slice(r.Dependencies, func(i, j int) bool { return r.Dependencies[i].Name < r.Dependencies[j].Name })
+}
+
+var (
+	portEvidencePattern = regexp.MustCompile(`(?i)(?:tcp port|open)[^\d]{0,25}(\d{1,5})`)
+	portSlashPattern    = regexp.MustCompile(`(\d{1,5})/tcp`)
+)
+
+func evidencePort(evidence string) string {
+	if match := portSlashPattern.FindStringSubmatch(evidence); len(match) == 2 {
+		return match[1]
+	}
+	if match := portEvidencePattern.FindStringSubmatch(evidence); len(match) == 2 {
+		return match[1]
+	}
+	return ""
+}
+
+// findingKey identifies semantically identical observations so that the same
+// issue reported by a built-in module and an external scanner is consolidated.
+func findingKey(f Finding) string {
+	if strings.HasPrefix(f.Rule, "vuln.") {
+		canonical := strings.ToUpper(f.Title)
+		if index := strings.Index(canonical, " "); index > 0 {
+			canonical = canonical[:index]
+		}
+		return "vuln\x00" + strings.ToLower(f.Rule) + "\x00" + canonical
+	}
+	if strings.HasPrefix(f.Rule, "import.") {
+		return "import\x00" + f.ID
+	}
+	if f.Rule == "scan.tool.finding" && strings.Contains(strings.ToLower(f.Title), "open") {
+		if port := evidencePort(f.Evidence); port != "" {
+			return "port\x00" + port
+		}
+	}
+	if strings.HasPrefix(f.Rule, "scan.tool.") {
+		return "tool\x00" + f.Rule + "\x00" + strings.ToLower(f.Title) + "\x00" + f.URL
+	}
+	if strings.HasPrefix(f.Rule, "scan.port.") {
+		if port := evidencePort(f.Evidence); port != "" {
+			return "port\x00" + port
+		}
+	}
+	return f.Rule + "\x00" + f.URL + "\x00" + f.Artifact + "\x00" + fmt.Sprint(f.Line)
+}
+
+func consolidate(values []Finding) []Finding {
+	index := map[string]int{}
+	result := make([]Finding, 0, len(values))
+	for _, finding := range values {
+		key := findingKey(finding)
+		if position, ok := index[key]; ok {
+			result[position] = mergeFinding(result[position], finding)
+			continue
+		}
+		index[key] = len(result)
+		if len(finding.Sources) == 0 && finding.Source != "" {
+			finding.Sources = []string{finding.Source}
+		}
+		result = append(result, finding)
+	}
+	return result
+}
+
+func mergeFinding(a, b Finding) Finding {
+	if Rank(b.Severity) > Rank(a.Severity) {
+		a.Severity = b.Severity
+	}
+	if b.Confidence == "high" && a.Confidence != "high" {
+		a.Confidence = b.Confidence
+	}
+	for _, source := range b.Sources {
+		if source == "" {
+			continue
+		}
+		found := false
+		for _, existing := range a.Sources {
+			if strings.EqualFold(existing, source) {
+				found = true
+				break
+			}
+		}
+		if !found && len(a.Sources) < 20 {
+			a.Sources = append(a.Sources, source)
+		}
+	}
+	if b.Source != "" && !strings.Contains(a.Source, b.Source) {
+		switch {
+		case a.Source == "":
+			a.Source = b.Source
+		case len(a.Source)+len(b.Source) < 200:
+			a.Source += " + " + b.Source
+		}
+	}
+	if a.CWE == "" {
+		a.CWE = b.CWE
+	}
+	if b.Evidence != "" && b.Evidence != a.Evidence && !strings.Contains(a.Evidence, b.Evidence) && len(a.Evidence)+len(b.Evidence) < 1150 {
+		a.Evidence += " Also: " + b.Evidence
+	}
+	for _, reference := range b.References {
+		if reference == "" {
+			continue
+		}
+		found := false
+		for _, existing := range a.References {
+			if existing == reference {
+				found = true
+				break
+			}
+		}
+		if !found && len(a.References) < 10 {
+			a.References = append(a.References, reference)
+		}
+	}
+	return a
 }

@@ -79,6 +79,12 @@ func (r *Report) Sanitize() {
 		f.Note = Clean(Redact(f.Note), 1000)
 		f.Artifact = Clean(Redact(f.Artifact), 240)
 		f.Rule = Clean(Redact(f.Rule), 120)
+		if len(f.Sources) > 20 {
+			f.Sources = f.Sources[:20]
+		}
+		for j := range f.Sources {
+			f.Sources[j] = Clean(Redact(f.Sources[j]), 120)
+		}
 		f.Category = Clean(Redact(f.Category), 80)
 		f.Source = Clean(Redact(f.Source), 120)
 		f.Confidence = Clean(f.Confidence, 24)
@@ -140,5 +146,83 @@ func (r *Report) Sanitize() {
 	}
 	for i := range r.Notes {
 		r.Notes[i] = Clean(Redact(r.Notes[i]), 1000)
+	}
+	for i := range r.Advisories {
+		a := &r.Advisories[i]
+		a.ID = Clean(Redact(a.ID), 80)
+		a.Source = Clean(Redact(a.Source), 40)
+		a.Title = Clean(Redact(a.Title), 300)
+		a.Summary = Clean(Redact(a.Summary), 1500)
+		a.Severity = Severity(a.Severity)
+		a.CWE = Clean(a.CWE, 40)
+		a.Library = Clean(Redact(a.Library), 120)
+		a.Version = Clean(Redact(a.Version), 80)
+		a.Ecosystem = Clean(Redact(a.Ecosystem), 40)
+		a.Fixed = Clean(Redact(a.Fixed), 120)
+		a.URL, _, _ = SafeURL(a.URL, "")
+		if len(a.Aliases) > 20 {
+			a.Aliases = a.Aliases[:20]
+		}
+		for j := range a.Aliases {
+			a.Aliases[j] = Clean(Redact(a.Aliases[j]), 80)
+		}
+	}
+	if r.Scan != nil {
+		s := r.Scan
+		s.Target = Clean(Redact(s.Target), 2048)
+		s.Host = Clean(Redact(s.Host), 253)
+		s.Profile = Clean(Redact(s.Profile), 40)
+		s.TLSVersion = Clean(Redact(s.TLSVersion), 40)
+		s.TLSCipher = Clean(Redact(s.TLSCipher), 120)
+		for i := range s.ResolvedIPs {
+			s.ResolvedIPs[i] = Clean(s.ResolvedIPs[i], 64)
+		}
+		for i := range s.OpenPorts {
+			s.OpenPorts[i].Service = Clean(Redact(s.OpenPorts[i].Service), 80)
+			s.OpenPorts[i].Severity = Severity(s.OpenPorts[i].Severity)
+		}
+		for i := range s.Technologies {
+			s.Technologies[i] = Clean(Redact(s.Technologies[i]), 120)
+		}
+		if len(s.Libraries) > 256 {
+			s.Libraries = s.Libraries[:256]
+		}
+		for i := range s.Libraries {
+			l := &s.Libraries[i]
+			l.Name = Clean(Redact(l.Name), 120)
+			l.Package = Clean(Redact(l.Package), 200)
+			l.Version = Clean(Redact(l.Version), 80)
+			l.Ecosystem = Clean(Redact(l.Ecosystem), 40)
+			l.Vendor = Clean(Redact(l.Vendor), 80)
+			l.Product = Clean(Redact(l.Product), 80)
+			l.Source = Clean(Redact(l.Source), 240)
+		}
+		if len(s.Tools) > 32 {
+			s.Tools = s.Tools[:32]
+		}
+		for i := range s.Tools {
+			t := &s.Tools[i]
+			t.Name = Clean(Redact(t.Name), 80)
+			t.Version = Clean(Redact(t.Version), 120)
+			t.Status = Clean(t.Status, 40)
+			t.Detail = Clean(Redact(t.Detail), 500)
+		}
+		if s.AISummary != nil {
+			a := s.AISummary
+			a.Summary = Clean(Redact(a.Summary), 4000)
+			a.Model = Clean(Redact(a.Model), 120)
+			for i := range a.TopRisks {
+				a.TopRisks[i] = Clean(Redact(a.TopRisks[i]), 500)
+			}
+			for i := range a.NextSteps {
+				a.NextSteps[i] = Clean(Redact(a.NextSteps[i]), 500)
+			}
+			if len(a.TopRisks) > 20 {
+				a.TopRisks = a.TopRisks[:20]
+			}
+			if len(a.NextSteps) > 20 {
+				a.NextSteps = a.NextSteps[:20]
+			}
+		}
 	}
 }

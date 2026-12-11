@@ -48,6 +48,20 @@ func Rules() []map[string]string {
 		{"id": "headers.cors-credentials", "title": "Wildcard CORS and credential policy conflict", "severity": "low", "category": "headers"},
 		{"id": "headers.framing", "title": "HTML response has no framing policy", "severity": "low", "category": "headers"},
 		{"id": "headers.hsts", "title": "HTTPS response has no HSTS header", "severity": "low", "category": "headers"},
+		{"id": "scan.port.exposed", "title": "Open TCP service observed", "severity": "info", "category": "active-scan"},
+		{"id": "scan.port.cleartext", "title": "Cleartext legacy service exposed", "severity": "low", "category": "active-scan"},
+		{"id": "scan.port.database", "title": "Database or datastore port exposed", "severity": "medium", "category": "active-scan"},
+		{"id": "scan.port.remote-admin", "title": "Remote administration port exposed", "severity": "low", "category": "active-scan"},
+		{"id": "scan.tls.expiring", "title": "TLS certificate expiry", "severity": "medium", "category": "active-scan"},
+		{"id": "scan.tls.self-signed", "title": "Self-signed TLS certificate", "severity": "medium", "category": "active-scan"},
+		{"id": "scan.tls.weak-version", "title": "Deprecated TLS version", "severity": "medium", "category": "active-scan"},
+		{"id": "scan.content.sensitive-file", "title": "Sensitive file exposed", "severity": "high", "category": "active-scan"},
+		{"id": "scan.content.interesting-path", "title": "Interesting path discovered", "severity": "low", "category": "active-scan"},
+		{"id": "scan.http.trace", "title": "HTTP TRACE enabled", "severity": "low", "category": "active-scan"},
+		{"id": "scan.http.method", "title": "Sensitive HTTP method advertised", "severity": "low", "category": "active-scan"},
+		{"id": "scan.tech.detected", "title": "Technology fingerprint observed", "severity": "info", "category": "active-scan"},
+		{"id": "scan.tool.finding", "title": "External scanner result", "severity": "info", "category": "active-scan"},
+		{"id": "vuln.library", "title": "Known vulnerable library version", "severity": "high", "category": "vulnerabilities"},
 	} {
 		result = append(result, r)
 	}

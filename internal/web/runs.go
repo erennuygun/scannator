@@ -352,14 +352,18 @@ func readWorkspace(name string) (*workspaceDocument, error) {
 		run.Name = report.Clean(report.Redact(run.Name), 160)
 		run.Error = report.Clean(report.Redact(run.Error), 500)
 		if run.Target != "" {
-			target, err := localLabURL(run.Target)
-			if err != nil {
-				return nil, errors.New("invalid saved local lab target")
+			if run.Mode == "local-lab" {
+				target, err := localLabURL(run.Target)
+				if err != nil {
+					return nil, errors.New("invalid saved local lab target")
+				}
+				run.Target = target.String()
+			} else {
+				run.Target = report.Clean(report.Redact(run.Target), 2048)
 			}
-			run.Target = target.String()
 		}
 		switch run.Mode {
-		case "evidence", "local-lab", "sample", "import", "opened-report", "restored":
+		case "evidence", "local-lab", "active-scan", "sample", "import", "opened-report", "restored":
 		default:
 			run.Mode = "restored"
 		}

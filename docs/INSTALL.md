@@ -67,7 +67,7 @@ Limits: 256 files, 8 MiB each, 32 MiB total. Raw uploads are not written to temp
 
 ## CLI commands
 
-Run `scannator help` for flags. Core commands are `init`, `analyze`, `import`, `summary`, `report`, `triage`, `diff`, `serve`, `rules` and `checklist`.
+Run `scannator help` for flags. Core commands are `init`, `scan`, `analyze`, `import`, `summary`, `report`, `triage`, `vulncheck`, `diff`, `serve`, `rules` and `checklist`.
 
 ```sh
 ./scannator triage --report report.json --id FINDING_ID \

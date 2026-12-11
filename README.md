@@ -18,18 +18,22 @@ Scannator brings saved web evidence and existing assessment results into one loc
 
 Security tooling is often expensive. Scannator is **free and open source under Apache-2.0**, built as a contribution to the security community. There is no paid edition, activation server, account requirement, telemetry or subscription inside Scannator. Contributions of any size are welcome: rules, fixes, tests, documentation, usability improvements and careful false-positive reports.
 
-**Version 2 is a beta modernization of the original project.** It is an evidence review assistant. It does not perform a complete web penetration test, reproduce exploits or run external scanners.
+**Version 3 turns Scannator into an active pentest workbench.** It runs bounded active scans (DNS, TCP ports, HTTP crawl, TLS, technology fingerprinting, content discovery) and executes installed external scanners such as Nuclei, Nmap, Nikto, WhatWeb, testssl.sh, Subfinder, Gobuster and sqlmap. An optional LLM reviews the scan plan before any request is sent and can summarize the completed run. Saved-evidence analysis remains fully offline.
 
 ## A workspace you can follow
 
-- **Start analysis:** choose a real local Juice Shop check or supply scoped, saved evidence.
-- **Live activity:** real module states, processed artifact counts, coverage errors and an event timeline. Fast analyses can complete immediately.
+- **Start analysis:** choose an active pentest scan of an approved host, a real local Juice Shop check or scoped saved evidence.
+- **Preflight plan:** review the target, profile, module and tool set. When AI is enabled, an LLM comments on proportionality and cautions before you authorize the scan.
+- **Active pentest modules:** DNS resolution, TCP port scan, in-scope HTTP crawl, response review, TLS/certificate checks, technology fingerprinting and bounded content discovery.
+- **External adapters:** run installed Nuclei, Nmap, Nikto, WhatWeb, testssl.sh, Subfinder, Gobuster or sqlmap and normalize their output into the same report.
+- **Knowledge checks:** detected library and dependency versions are matched against OSV (package ecosystems) and NVD (CPE-style web components), producing CVE/advisory records and grouped findings.
+- **Live activity:** real module states, processed request counts, external tool status, coverage errors and an event timeline. Fast analyses can complete immediately.
 - **Analysis history:** reopen completed runs, their findings and review decisions. Desktop history saves locally.
 - **Grouped findings:** related issues share a group; distinct occurrences remain inspectable in expandable tables. Exact imported duplicates are consolidated.
 - **Inline details:** description, conditional impact, evidence, verification, remediation and OWASP references.
 - **Audit and triage:** open, in review, accepted risk, false positive or resolved; manual verification is recorded separately.
 - **Portable reports:** JSON, HTML, Markdown and SARIF 2.1.0 exports. HTML reports work without JavaScript or external assets.
-- **Optional AI advice:** Codex SDK, Claude Agent SDK, Ollama and OpenAI-compatible APIs. Off by default, with an exact payload preview and explicit sending.
+- **Optional AI advice:** plan review, per-finding advisory and scan summary through Codex SDK, Claude Agent SDK, Ollama and OpenAI-compatible APIs. Off by default; every AI request needs an explicit action.
 
 ## What it reads
 
@@ -42,7 +46,7 @@ Security tooling is often expensive. Scannator is **free and open source under A
 | Owner-supplied DNS JSON                            | DNS inventory, with TXT values omitted                                                                       |
 | Existing Nuclei JSONL and SARIF                    | Normalized, scoped, unverified imported findings                                                             |
 
-Saved-evidence mode makes no target requests. Local Juice Shop mode reads exactly one loopback root document with a normal GET. Scannator does not crawl, fetch linked scripts, execute supplied JavaScript, resolve target DNS names, brute-force directories, attempt zone transfers, or launch Nuclei/SQLmap. A dependency inventory is not a vulnerability advisory database. See the [capability and coverage contract](docs/CAPABILITIES.md).
+Saved-evidence mode makes no target requests. Local Juice Shop mode reads exactly one loopback root document with a normal GET. **Active pentest mode** is explicit: it resolves the approved host, connects to selected TCP ports, crawls in-scope pages, inspects TLS, fingerprints technology, probes bounded well-known paths and runs installed external scanners. It does not brute-force credentials, submit forms, attempt destructive writes or leave the approved host. External tool availability and versions are shown in **Tools & modules**. See the [capability and coverage contract](docs/CAPABILITIES.md).
 
 ## Quick start
 
@@ -57,7 +61,20 @@ go build -trimpath -o scannator .
 
 Open the local URL printed by the command. Choose **Start analysis**, select a local Juice Shop check or saved evidence, and follow **Live analysis**. The sample workspace is available from the empty overview.
 
-For a CLI-only review:
+For an active pentest of an approved host (this sends real requests):
+
+```sh
+./scannator scan --target https://app.example.test --name "Example pentest" --profile standard
+# The command prints a preflight plan. Add --yes to start.
+./scannator scan --target https://app.example.test --name "Example pentest" --yes \
+  --out report.json
+```
+
+If `nuclei`, `nmap`, `nikto`, `whatweb`, `testssl.sh`, `subfinder`, `gobuster` or `sqlmap` are installed on `PATH`, Scannator detects them and runs the selected adapters. Availability and versions are listed under **Tools & modules**; the preflight plan names the tools that will run.
+
+Library and dependency versions are checked against **OSV** and **NVD**. OSV covers npm, PyPI, Packagist, Go, crates.io, Maven, RubyGems and NuGet. NVD CPE lookups are best-effort and rate-limited; set `NVD_API_KEY` for faster authenticated lookups. No target data is sent, only library names and versions.
+
+For an offline CLI review:
 
 ```sh
 ./scannator init --name "Example review" --host app.example.test --out scope.json
@@ -69,9 +86,20 @@ For a CLI-only review:
 
 The page context URL helps interpret relative references; it is never fetched. Existing output files require `--force` to replace.
 
+To enrich an existing report with OSV/NVD advisory matches for detected libraries and lockfile dependencies:
+
+```sh
+./scannator vulncheck --report report.json --out report-with-advisories.json
+```
+
+
 For the desktop app, see [installation and packaging](docs/INSTALL.md). Release workflows prepare native macOS, Windows and Linux archives plus SHA-256 checksums as a **draft release**. Downloadable assets appear after a maintainer publishes a release.
 
 ## AI, on your terms
+
+AI can review the active-scan preflight plan, advise on individual findings and summarize a completed scan. Start a pentest scan, choose **Ask the configured LLM to review the plan**, and the model sees only the target host, scheme, profile, module names, tool names, request estimate and local cautions. Nothing is sent until you submit the plan, and no request reaches the target until you authorize the scan.
+
+Per-finding advice and scan summaries use the same explicit, bounded path. AI never changes verification or triage.
 
 Use an installed, signed-in Codex or Claude CLI through the optional Node SDK bridge:
 

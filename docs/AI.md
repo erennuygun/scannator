@@ -2,7 +2,13 @@
 
 AI starts disabled after every restart. Settings and keys live only in Go process memory. Public settings return `has_key`, never a saved API key.
 
-Choose a provider in Settings. Prepare a preview from an occurrence's **Details** tab. Only **Send approved summary** initiates a request. Previews show the exact JSON and destination, expire after five minutes, are single-use and become invalid when the report/configuration changes.
+AI is used in three explicit places:
+
+1. **Active-scan preflight** — after you fill the scan form, the model receives only the target host, scheme, profile, module names, tool names, request estimate and local cautions. It returns a proceed/caution/hold verdict plus recommendations. You still choose whether to authorize the scan.
+2. **Per-finding advisory** — prepare a preview from an occurrence's **Details** tab and send an approved normalized summary.
+3. **Scan summary** — after an active scan completes, request a summary of normalized finding metadata. Top risks and next steps are saved in the report.
+
+Choose a provider in Settings. Only an explicit action initiates a request. Advisory previews show the exact JSON and destination, expire after five minutes, are single-use and become invalid when the report/configuration changes.
 
 The summary contains IDs, catalog-derived CWE/type, normalized severity and evidence class. It excludes project names, domains, URLs, paths, notes, code, evidence text, matched secrets and untrusted imported names. Limited context limits conclusions. Advice never changes verification or triage.
 

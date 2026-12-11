@@ -32,6 +32,16 @@ func Modules() []Module {
 		{"report-import", "Nuclei / SARIF importer", "Normalize existing tool reports; no external tool is launched.", "importer"},
 		{"consolidation", "Finding consolidation", "Deduplicate exact instances, group related findings and prepare the report.", "built-in"},
 		{"ai-review", "Optional AI advisory", "Review a user-approved redacted summary; never marks a vulnerability verified.", "optional"},
+		{"scan-plan", "AI / local scan plan", "Confirm the approved target, profile and tool set before an active scan begins.", "optional"},
+		{"dns-resolution", "DNS resolution", "Resolve the approved target host to addresses and record DNS evidence.", "active"},
+		{"port-scan", "TCP port scan", "Connect to selected TCP ports on the resolved target and record open services.", "active"},
+		{"http-crawl", "HTTP crawl & response review", "Request pages within scope, review headers, cookies, forms, source patterns and assets.", "active"},
+		{"tls-review", "TLS review", "Inspect the negotiated protocol and presented certificate for transport issues.", "active"},
+		{"tech-fingerprint", "Technology fingerprint", "Recognize server, framework and library indicators from responses.", "active"},
+		{"content-discovery", "Content discovery", "Request a bounded set of well-known paths for exposed files and endpoints.", "active"},
+		{"external-tools", "External scanner adapters", "Run installed pentest tools (Nuclei, Nmap, Nikto, WhatWeb, testssl.sh, Subfinder, sqlmap) and normalize their output.", "external"},
+		{"vuln-check", "Library vulnerability check", "Match detected library and dependency versions against OSV and NVD advisories.", "active"},
+		{"scan-summary", "AI scan summary", "Summarize approved finding metadata with an optional configured model.", "optional"},
 	}
 }
 

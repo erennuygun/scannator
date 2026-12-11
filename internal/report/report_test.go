@@ -164,3 +164,31 @@ func TestImportedXSSGroupsUseSubtypeWords(t *testing.T) {
 		t.Fatal("substring changed an imported vulnerability subtype")
 	}
 }
+
+func TestConsolidateMergesCrossSourceDuplicates(t *testing.T) {
+	r := New(Scope{Name: "Dedupe", Include: []string{"app.example.test"}})
+	base := Finding{Rule: "scan.port.database", Title: "Database port exposed", Severity: "medium", Artifact: "tcp:192.0.2.10", Evidence: "TCP port 3306 (mysql) accepted a connection.", Source: "active-scan"}
+	r.Add(base)
+	second := base
+	second.Severity = "high"
+	second.Source = "nmap"
+	r.Add(second)
+	r.Finalize()
+	if len(r.Findings) != 1 {
+		t.Fatalf("cross-source duplicate was not consolidated: %d findings", len(r.Findings))
+	}
+	finding := r.Findings[0]
+	if finding.Severity != "high" || len(finding.Sources) < 2 {
+		t.Fatalf("merged finding lost severity or sources: %+v", finding)
+	}
+}
+
+func TestConsolidateKeepsDistinctExternalFindings(t *testing.T) {
+	r := New(Scope{Name: "Dedupe", Include: []string{"app.example.test"}})
+	r.Add(Finding{Rule: "scan.tool.finding", Title: "Nuclei: Reflected XSS", Severity: "high", Evidence: "one", Source: "external:nuclei"})
+	r.Add(Finding{Rule: "scan.tool.finding", Title: "Nuclei: SQL injection", Severity: "high", Evidence: "two", Source: "external:nuclei"})
+	r.Finalize()
+	if len(r.Findings) != 2 {
+		t.Fatalf("distinct external findings collapsed: %d", len(r.Findings))
+	}
+}

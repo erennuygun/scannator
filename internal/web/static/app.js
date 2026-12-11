@@ -15,6 +15,9 @@ const state = {
   runID: null,
   ai: null,
   preview: null,
+  scanTools: null,
+  scanPlan: null,
+  scanRequest: null,
 };
 const severities = ["critical", "high", "medium", "low", "info"];
 const sessionKey = "scannator.session";
@@ -114,6 +117,11 @@ const viewMeta = {
     "Dependencies",
     "Understand package declarations and versions recorded in your evidence.",
   ],
+  vulns: [
+    "PUBLIC ADVISORY DATA",
+    "Vulnerabilities",
+    "Library versions matched against OSV and NVD. Confirm deployed versions before assigning impact.",
+  ],
   dns: [
     "OWNER-SUPPLIED RECORDS",
     "DNS inventory",
@@ -154,6 +162,9 @@ function setReport(report) {
     ? report.project
     : "New assessment";
   byId("nav-count").textContent = report ? report.findings.length : "0";
+  byId("vuln-count").textContent = report?.advisories
+    ? report.advisories.length
+    : "0";
   byId("export-toggle").disabled = !report;
   navigate(state.view);
 }
@@ -173,6 +184,10 @@ function renderWorkspaceContext() {
     "local-lab": [
       "LIVE LOCAL LAB CHECK",
       "A real loopback HTTP response was captured and analyzed. Findings remain review indicators; no exploit verification was attempted.",
+    ],
+    "active-scan": [
+      "ACTIVE PENTEST SCAN",
+      "Real requests were sent to the approved host. Findings remain review observations until validated; confirm scope before relying on them.",
     ],
     evidence: [
       "SAVED EVIDENCE ANALYSIS",
@@ -197,7 +212,9 @@ function renderWorkspaceContext() {
       "ANALYSIS IN PROGRESS",
       run.mode === "local-lab"
         ? "Collecting one local root response and processing evidence. Follow the module activity below for the actual outcome."
-        : "Processing supplied evidence. Follow the module activity below for the actual outcome.",
+        : run.mode === "active-scan"
+          ? "Sending bounded requests to the approved host. Follow module activity and external tool status below."
+          : "Processing supplied evidence. Follow the module activity below for the actual outcome.",
     ];
   } else if (["failed", "cancelled"].includes(run.status)) {
     label = [
@@ -223,6 +240,7 @@ function renderView() {
   if (state.view === "findings") renderFindings();
   if (state.view === "assets") renderAssets();
   if (state.view === "dependencies") renderDependencies();
+  if (state.view === "vulns") renderVulns();
   if (state.view === "dns") renderDNS();
   if (state.view === "live") renderRun();
   if (state.view === "runs") renderRuns();
@@ -277,9 +295,16 @@ function renderOverview() {
       "Manifest and lockfile inventory",
       "▦",
     ),
+    metric(
+      "Advisories",
+      r.advisories?.length || 0,
+      "OSV / NVD version matches",
+      "☣",
+    ),
   );
   clear(byId("severity-chart"));
   clear(byId("severity-legend"));
+  renderScanInfo(r);
   for (const severity of severities) {
     const count = r.findings.filter((f) => f.severity === severity).length;
     if (count) {
@@ -362,6 +387,114 @@ function renderOverview() {
     : "Processed";
   for (const error of errors.slice(0, 5))
     evidence.append(element("p", error, "notice warning"));
+}
+function renderScanInfo(report) {
+  const card = byId("scan-info-card");
+  const scan = report.scan;
+  card.hidden = !scan;
+  if (!scan) return;
+  byId("scan-info-profile").textContent = words(scan.profile) + " profile";
+  const box = byId("scan-info");
+  clear(box);
+  const facts = element("div", null, "scan-facts");
+  for (const [label, value] of [
+    ["Target", scan.target],
+    ["Host", scan.host],
+    ["Pages crawled", scan.pages_crawled],
+    ["HTTP requests", scan.requests],
+    [
+      "TLS",
+      scan.tls_version ? scan.tls_version + " · " + scan.tls_cipher : "—",
+    ],
+  ]) {
+    const item = element("div", null, "scan-fact");
+    item.append(
+      element("small", label, "scan-fact-label"),
+      element("strong", value, "scan-fact-value"),
+    );
+    facts.append(item);
+  }
+  box.append(facts);
+  if (scan.open_ports?.length) {
+    box.append(element("h3", "Open services"));
+    const chips = element("div", null, "scope-chips");
+    for (const port of scan.open_ports) {
+      chips.append(
+        element(
+          "span",
+          port.port + "/tcp" + (port.service ? " · " + port.service : ""),
+          "scope-chip included",
+        ),
+      );
+    }
+    box.append(chips);
+  }
+  if (scan.technologies?.length) {
+    box.append(element("h3", "Technologies"));
+    const chips = element("div", null, "scope-chips");
+    for (const technology of scan.technologies.slice(0, 30))
+      chips.append(element("span", technology, "scope-chip"));
+    box.append(chips);
+  }
+  if (scan.libraries?.length) {
+    box.append(element("h3", "Libraries"));
+    const chips = element("div", null, "scope-chips");
+    for (const library of scan.libraries.slice(0, 40))
+      chips.append(
+        element("span", library.name + " " + library.version, "scope-chip"),
+      );
+    box.append(chips);
+  }
+  if (scan.tools?.length) {
+    box.append(element("h3", "External tools"));
+    for (const tool of scan.tools) {
+      const row = element("div", null, "evidence-item");
+      row.append(
+        element("span", "◫", "evidence-icon"),
+        element("div", null, ""),
+      );
+      row.lastChild.append(
+        element("strong", tool.name + " · " + words(tool.status)),
+        element(
+          "small",
+          tool.findings +
+            " findings" +
+            (tool.version ? " · " + tool.version : "") +
+            (tool.detail ? " · " + tool.detail : ""),
+        ),
+      );
+      box.append(row);
+    }
+  }
+  if (scan.ai_summary) {
+    const summary = element("div", null, "scan-ai-summary");
+    summary.append(
+      element("h3", "AI scan summary"),
+      element("p", scan.ai_summary.summary),
+    );
+    if (scan.ai_summary.top_risks?.length) {
+      summary.append(element("h4", "Top risks"));
+      const list = element("ul");
+      for (const risk of scan.ai_summary.top_risks)
+        list.append(element("li", risk));
+      summary.append(list);
+    }
+    if (scan.ai_summary.next_steps?.length) {
+      summary.append(element("h4", "Next steps"));
+      const list = element("ul");
+      for (const step of scan.ai_summary.next_steps)
+        list.append(element("li", step));
+      summary.append(list);
+    }
+    summary.append(
+      element(
+        "small",
+        scan.ai_summary.model + " · " + dateTime(scan.ai_summary.generated_at),
+        "subtle",
+      ),
+    );
+    box.append(summary);
+  }
 }
 function formatBytes(value) {
   if (value < 1024) return value + " B";
@@ -573,7 +706,15 @@ function findingDetail(f) {
       "Location",
       f.artifact + (f.line ? ":" + f.line : "") + (f.url ? "\n" + f.url : ""),
     );
-    paragraph("Provenance", f.source + " · Rule " + f.rule);
+    paragraph(
+      "Provenance",
+      f.source +
+        (f.sources?.length > 1
+          ? " · also reported by " + f.sources.join(", ")
+          : "") +
+        " · Rule " +
+        f.rule,
+    );
     paragraph(
       "Validation",
       words(f.verification) +
@@ -727,6 +868,82 @@ function renderAssets() {
     assets.length +
     " observed assets. Export JSON for the complete inventory.";
 }
+function renderVulns() {
+  const advisories = state.report?.advisories || [];
+  const search = byId("vuln-search").value.trim().toLowerCase();
+  const severity = byId("vuln-severity").value;
+  const filtered = advisories.filter(
+    (item) =>
+      (!severity || item.severity === severity) &&
+      (!search ||
+        [
+          item.id,
+          item.title,
+          item.library,
+          (item.aliases || []).join(" "),
+          item.summary || "",
+        ].some((value) => String(value).toLowerCase().includes(search))),
+  );
+  const rows = byId("vuln-rows");
+  clear(rows);
+  for (const item of filtered.slice(0, 1000)) {
+    const row = element("tr");
+    const sev = element("td");
+    sev.append(badge(item.severity));
+    const advisory = element("td");
+    advisory.append(element("strong", item.title));
+    const link = element("a", item.id, "reference-link");
+    link.href = item.url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    advisory.append(
+      element("small", item.source.toUpperCase() + " · "),
+      link,
+      element(
+        "small",
+        (item.cwe ? " · " + item.cwe : "") +
+          (item.score ? " · CVSS " + item.score : ""),
+      ),
+    );
+    if (item.summary) advisory.append(element("p", item.summary, "footnote"));
+    row.append(
+      sev,
+      advisory,
+      element("td", item.library + " " + item.version, "artifact-cell"),
+      element("td", item.fixed || "—", "status-tag"),
+    );
+    rows.append(row);
+  }
+  byId("vuln-empty").hidden = Boolean(filtered.length);
+  const libraries = state.report?.scan?.libraries || [];
+  const container = byId("vuln-libraries");
+  clear(container);
+  if (libraries.length) {
+    container.append(
+      element("h2", "Detected libraries"),
+      element(
+        "p",
+        libraries.length +
+          " versioned libraries were detected in responses or exposed manifests.",
+        "section-note",
+      ),
+    );
+    const chips = element("div", null, "scope-chips");
+    for (const library of libraries.slice(0, 100))
+      chips.append(
+        element(
+          "span",
+          library.name +
+            " " +
+            library.version +
+            (library.ecosystem ? " · " + library.ecosystem : ""),
+          "scope-chip",
+        ),
+      );
+    container.append(chips);
+  }
+}
+
 function renderDependencies() {
   const values = state.report?.dependencies || [];
   const rows = byId("dependency-rows");
@@ -968,6 +1185,8 @@ for (const id of ["finding-search", "severity-filter", "status-filter"])
   });
 for (const id of ["asset-search", "asset-scope"])
   byId(id).addEventListener("input", renderAssets);
+for (const id of ["vuln-search", "vuln-severity"])
+  byId(id).addEventListener("input", renderVulns);
 byId("prev-page").addEventListener("click", () => {
   state.page--;
   renderFindings();
@@ -980,6 +1199,11 @@ byId("artifact-files").addEventListener("change", (event) =>
   selectFiles(event.target.files),
 );
 byId("analysis-form").addEventListener("submit", analyzeEvidence);
+byId("new-scan").addEventListener("click", openScan);
+byId("empty-scan").addEventListener("click", openScan);
+byId("scan-form").addEventListener("submit", reviewScanPlan);
+byId("scan-plan-confirm").addEventListener("click", confirmScan);
+byId("summarize-run").addEventListener("click", summarizeRun);
 
 byId("open-report").addEventListener("click", () =>
   byId("report-file").click(),
@@ -1025,6 +1249,7 @@ async function start() {
     setReport(await jsonAPI("/api/report"));
     await refreshRuns();
     await loadAISettings();
+    loadScanTools(true).catch(() => {});
     pollRuns();
   } catch (error) {
     notice("global-error", error.message);
@@ -1121,6 +1346,11 @@ function renderRun() {
   byId("cancel-run").disabled = run.status === "cancelling";
   byId("select-run").hidden = !["completed", "completed_with_errors"].includes(
     run.status,
+  );
+  byId("summarize-run").hidden = !(
+    run.mode === "active-scan" &&
+    ["completed", "completed_with_errors"].includes(run.status) &&
+    state.ai?.enabled
   );
   notice("run-error", run.error || "");
   const grid = byId("module-grid");
@@ -1225,11 +1455,15 @@ function renderTools() {
           ? state.ai?.enabled
             ? "configured"
             : "setup required"
-          : "ready";
+          : module.kind === "active" || module.kind === "external"
+            ? "active scan"
+            : "ready";
     let detail =
       module.kind === "importer"
         ? "Accepts existing Nuclei JSONL and SARIF. No scanner executable is launched."
-        : "";
+        : module.kind === "external"
+          ? "Requires a matching binary on PATH. Results are parsed into unverified findings."
+          : "";
     if (used) {
       const normalized = moduleState(used, selected);
       detail +=
@@ -1240,6 +1474,40 @@ function renderTools() {
         (normalized.detail || "");
     }
     list.append(moduleCard({ ...module, detail }, status));
+  }
+  const external = byId("external-tool-list");
+  clear(external);
+  const tools = state.scanTools?.tools || [];
+  const available = tools.filter((tool) => tool.available).length;
+  byId("external-tool-note").textContent =
+    available + " of " + tools.length + " adapters available";
+  for (const tool of tools) {
+    const card = element(
+      "article",
+      null,
+      "module-card " + (tool.available ? "state-completed" : "state-not_run"),
+    );
+    const head = element("div", null, "module-top");
+    head.append(
+      element("span", tool.category.toUpperCase(), "eyebrow"),
+      element(
+        "span",
+        tool.available ? "available" : "not installed",
+        "module-state",
+      ),
+    );
+    card.append(head, element("h3", tool.name), element("p", tool.description));
+    if (tool.available)
+      card.append(
+        element(
+          "small",
+          tool.path + (tool.version ? " · " + tool.version : ""),
+          "module-detail",
+        ),
+      );
+    if (tool.intrusive)
+      card.append(element("small", "Intrusive · select explicitly", "subtle"));
+    external.append(card);
   }
 }
 function moduleState(module, run) {
@@ -1284,6 +1552,10 @@ async function loadAISettings() {
   byId("ai-state").textContent = settings.enabled
     ? "Enabled for this session"
     : "Off";
+  if (byId("scan-ai-plan")) {
+    byId("scan-ai-plan").checked = settings.enabled;
+    byId("scan-ai-plan").disabled = !settings.enabled;
+  }
   byId("ai-key-state").textContent =
     (settings.has_key ? "API key held in memory. " : "") +
     "AI is off after restart. Settings and keys are never saved in reports.";
@@ -1384,6 +1656,299 @@ function updateAnalysisMode() {
     byId("project-name").value = lab
       ? "Juice Shop local check"
       : "Application evidence review";
+}
+async function loadScanTools(force) {
+  if (state.scanTools && !force) return state.scanTools;
+  state.scanTools = await jsonAPI("/api/scan/tools");
+  renderScanToolOptions();
+  if (state.view === "tools") renderTools();
+  return state.scanTools;
+}
+function renderScanToolOptions() {
+  const box = byId("scan-tools");
+  if (!box) return;
+  clear(box);
+  const tools = state.scanTools?.tools || [];
+  const defaults = new Set(state.scanTools?.default_tools || []);
+  const available = tools.filter((tool) => tool.available);
+  byId("scan-tools-state").textContent =
+    available.length + " of " + tools.length + " available";
+  for (const tool of tools) {
+    const label = element("label", null, "scan-tool");
+    const input = element("input");
+    input.type = "checkbox";
+    input.dataset.toolId = tool.id;
+    input.checked = tool.available && defaults.has(tool.id);
+    input.disabled = !tool.available;
+    const text = element("span");
+    text.append(
+      element("strong", tool.name),
+      element(
+        "small",
+        tool.available
+          ? (tool.version || "installed") +
+              (tool.intrusive ? " · intrusive" : "")
+          : "not installed",
+      ),
+    );
+    label.append(input, text);
+    box.append(label);
+  }
+}
+function openScan() {
+  notice("scan-error", "");
+  const scan = state.report?.scan;
+  byId("scan-target").value =
+    scan?.target || (state.run?.mode === "local-lab" && state.run.target) || "";
+  byId("scan-project").value = scan?.host || state.report?.project || "";
+  byId("scan-profile").value = scan?.profile || "standard";
+  byId("scan-requests").value = "";
+  byId("scan-pages").value = "";
+  byId("scan-ports").value = "";
+  byId("scan-mod-dns").checked = true;
+  byId("scan-mod-ports").checked = true;
+  byId("scan-mod-http").checked = true;
+  byId("scan-mod-tls").checked = true;
+  byId("scan-mod-tech").checked = true;
+  byId("scan-mod-content").checked = true;
+  byId("scan-mod-external").checked = true;
+  byId("scan-mod-vuln").checked = true;
+  byId("scan-ai-plan").checked = Boolean(state.ai?.enabled);
+  byId("scan-ai-plan").disabled = !state.ai?.enabled;
+  loadScanTools()
+    .then(renderScanToolOptions)
+    .catch((error) => notice("scan-error", error.message));
+  byId("scan-dialog").showModal();
+}
+function scanModuleSelections() {
+  const modules = [];
+  for (const [id, key] of [
+    ["scan-mod-dns", "dns"],
+    ["scan-mod-ports", "ports"],
+    ["scan-mod-http", "http"],
+    ["scan-mod-tls", "tls"],
+    ["scan-mod-tech", "tech"],
+    ["scan-mod-content", "content"],
+    ["scan-mod-external", "external"],
+    ["scan-mod-vuln", "vuln"],
+  ])
+    if (byId(id).checked) modules.push(key);
+  return modules;
+}
+function selectedScanTools() {
+  if (!byId("scan-mod-external").checked) return [];
+  return Array.from(document.querySelectorAll("[data-tool-id]"))
+    .filter((input) => input.checked && !input.disabled)
+    .map((input) => input.dataset.toolId);
+}
+function scanRequestFromForm() {
+  const ports = byId("scan-ports")
+    .value.split(/[\s,]+/)
+    .map((value) => value.trim())
+    .filter(Boolean)
+    .map((value) => Number(value));
+  if (
+    ports.some((port) => !Number.isInteger(port) || port < 1 || port > 65535)
+  ) {
+    throw new Error("Ports must be whole numbers between 1 and 65535.");
+  }
+  const request = {
+    target: byId("scan-target").value.trim(),
+    project: byId("scan-project").value.trim(),
+    profile: byId("scan-profile").value,
+    modules: scanModuleSelections(),
+    tools: selectedScanTools(),
+    use_ai: byId("scan-ai-plan").checked && Boolean(state.ai?.enabled),
+  };
+  if (ports.length) request.ports = ports;
+  const requests = Number(byId("scan-requests").value);
+  if (requests) request.max_requests = requests;
+  const pages = Number(byId("scan-pages").value);
+  if (pages) request.max_pages = pages;
+  return request;
+}
+async function reviewScanPlan(event) {
+  event.preventDefault();
+  notice("scan-error", "");
+  let request;
+  try {
+    request = scanRequestFromForm();
+  } catch (error) {
+    notice("scan-error", error.message);
+    return;
+  }
+  if (!request.target) {
+    notice("scan-error", "Enter the target URL to scan.");
+    return;
+  }
+  if (!request.modules.length) {
+    notice("scan-error", "Select at least one scan module.");
+    return;
+  }
+  byId("scan-review-submit").disabled = true;
+  byId("scan-review-submit").textContent = request.use_ai
+    ? "Asking the model…"
+    : "Preparing plan…";
+  try {
+    const response = await jsonAPI("/api/scan/plan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(request),
+    });
+    state.scanRequest = request;
+    state.scanPlan = response;
+    renderScanPlan(response);
+    byId("scan-dialog").close();
+    byId("scan-plan-dialog").showModal();
+  } catch (error) {
+    notice("scan-error", error.message);
+  } finally {
+    byId("scan-review-submit").disabled = false;
+    byId("scan-review-submit").textContent = "Review plan →";
+  }
+}
+function planBadgeClass(verdict) {
+  return verdict === "proceed"
+    ? "badge low"
+    : verdict === "hold"
+      ? "badge critical"
+      : "badge medium";
+}
+function renderScanPlan(response) {
+  const plan = response.plan;
+  const body = byId("scan-plan-body");
+  clear(body);
+  const top = element("div", null, "scan-plan-top");
+  top.append(
+    element(
+      "span",
+      "Local plan: " + words(plan.verdict),
+      planBadgeClass(plan.verdict),
+    ),
+  );
+  if (response.ai)
+    top.append(
+      element(
+        "span",
+        "AI review: " + words(response.ai.verdict),
+        planBadgeClass(response.ai.verdict),
+      ),
+    );
+  body.append(top);
+  if (response.ai) {
+    const section = element("div", null, "scan-ai-plan");
+    section.append(
+      element("h3", "LLM preflight review · " + response.ai.model),
+      element("p", response.ai.summary),
+    );
+    if (response.ai.recommendations?.length) {
+      section.append(element("h4", "Recommendations"));
+      const list = element("ul");
+      for (const item of response.ai.recommendations)
+        list.append(element("li", item));
+      section.append(list);
+    }
+    if (response.ai.steps?.length) {
+      section.append(element("h4", "Suggested steps"));
+      const list = element("ol");
+      for (const item of response.ai.steps) list.append(element("li", item));
+      section.append(list);
+    }
+    body.append(section);
+  } else if (response.ai_error) {
+    body.append(
+      element(
+        "p",
+        "AI review failed: " + response.ai_error + " The local plan is shown.",
+        "notice warning",
+      ),
+    );
+  }
+  const facts = element("div", null, "scan-facts");
+  for (const [label, value] of [
+    ["Target", plan.target],
+    ["Host", plan.host],
+    ["Profile", words(plan.profile)],
+    ["Estimated requests", plan.estimated_requests],
+    ["TCP ports", plan.port_count],
+    ["Content paths", plan.content_path_count],
+  ]) {
+    const item = element("div", null, "scan-fact");
+    item.append(
+      element("small", label, "scan-fact-label"),
+      element("strong", value, "scan-fact-value"),
+    );
+    facts.append(item);
+  }
+  body.append(facts);
+  body.append(element("h4", "Modules"));
+  const modules = element("div", null, "scope-chips");
+  for (const module of plan.modules || [])
+    modules.append(element("span", module, "scope-chip"));
+  body.append(modules);
+  if ((plan.tools || []).length) {
+    body.append(element("h4", "External tools"));
+    const tools = element("div", null, "scope-chips");
+    for (const tool of plan.tools || [])
+      tools.append(element("span", tool, "scope-chip"));
+    body.append(tools);
+  }
+  body.append(element("h4", "Notes"));
+  const notes = element("ul", null, "scan-plan-notes");
+  for (const note of plan.notes) notes.append(element("li", note));
+  body.append(notes);
+  if (response.ai?.verdict === "hold") {
+    body.append(
+      element(
+        "p",
+        "The model recommends holding. Confirm scope and authorization before starting.",
+        "notice warning",
+      ),
+    );
+  }
+}
+async function confirmScan() {
+  if (!state.scanRequest) return;
+  notice("scan-plan-error", "");
+  byId("scan-plan-confirm").disabled = true;
+  byId("scan-plan-confirm").textContent = "Starting scan…";
+  try {
+    const run = await jsonAPI("/api/scan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...state.scanRequest, confirm: true }),
+    });
+    state.runID = run.id;
+    state.run = run;
+    byId("scan-plan-dialog").close();
+    navigate("live");
+    await refreshRuns();
+    toast("Active scan started. Requests are now being sent.");
+  } catch (error) {
+    notice("scan-plan-error", error.message);
+  } finally {
+    byId("scan-plan-confirm").disabled = false;
+    byId("scan-plan-confirm").textContent = "Authorize & start scan →";
+  }
+}
+async function summarizeRun() {
+  if (!state.runID) return;
+  byId("summarize-run").disabled = true;
+  try {
+    const report = await jsonAPI("/api/ai/scan-summary", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ confirm_send: true }),
+    });
+    setReport(report);
+    toast("AI scan summary added.");
+    await refreshRuns();
+    navigate("overview");
+  } catch (error) {
+    notice("global-error", error.message);
+  } finally {
+    byId("summarize-run").disabled = false;
+  }
 }
 function aiFormSettings() {
   return {

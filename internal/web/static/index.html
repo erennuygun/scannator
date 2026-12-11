@@ -40,6 +40,11 @@
           <button data-view="dependencies" class="nav-item">
             <span>▦</span>Dependencies
           </button>
+          <button data-view="vulns" class="nav-item">
+            <span>☣</span>Vulnerabilities<span id="vuln-count" class="nav-count"
+              >0</span
+            >
+          </button>
           <button data-view="dns" class="nav-item">
             <span>◎</span>DNS inventory
           </button>
@@ -98,9 +103,14 @@
                 a clear report.
               </p>
             </div>
-            <button id="new-analysis" class="button primary">
-              ＋ Start analysis
-            </button>
+            <div class="button-row">
+              <button id="new-scan" class="button primary">
+                ⚡ Pentest scan
+              </button>
+              <button id="new-analysis" class="button quiet">
+                ＋ Evidence analysis
+              </button>
+            </div>
           </div>
 
           <div id="workspace-context" class="workspace-context" hidden>
@@ -112,24 +122,35 @@
               <div class="empty-orbit" aria-hidden="true"><span>◈</span></div>
               <h2>A clear picture starts with evidence.</h2>
               <p>
-                Bring saved pages, JavaScript, HAR captures, HTTP responses or
-                existing tool reports into one workspace.
+                Run an authorized active pentest scan, or bring saved pages,
+                JavaScript, HAR captures, HTTP responses and existing tool
+                reports into one workspace.
               </p>
               <div class="empty-actions">
-                <button id="empty-analyze" class="button primary">
-                  Start analysis</button
+                <button id="empty-scan" class="button primary">
+                  ⚡ Pentest scan</button
+                ><button id="empty-analyze" class="button quiet">
+                  ＋ Evidence analysis</button
                 ><button id="demo" class="button quiet">
                   Explore sample workspace
                 </button>
               </div>
               <div class="supported">
-                <span>HTML &amp; JavaScript</span><span>HAR &amp; HTTP</span
-                ><span>Nuclei JSONL</span><span>SARIF</span>
+                <span>DNS &amp; TCP scan</span><span>HTTP crawl &amp; TLS</span
+                ><span>Nuclei &amp; Nmap</span
+                ><span>HTML, HAR &amp; SARIF</span>
               </div>
             </div>
             <div id="dashboard" hidden>
               <div id="metrics" class="metrics"></div>
               <div class="dashboard-grid">
+                <article class="card wide" id="scan-info-card" hidden>
+                  <div class="card-heading">
+                    <h2>Active scan summary</h2>
+                    <span class="pill" id="scan-info-profile"></span>
+                  </div>
+                  <div id="scan-info"></div>
+                </article>
                 <article class="card severity-card">
                   <div class="card-heading">
                     <h2>Review priorities</h2>
@@ -270,6 +291,8 @@
                 </div>
                 <div class="button-row">
                   <span id="run-status" class="pill"></span
+                  ><button id="summarize-run" class="button quiet small" hidden>
+                    ✦ AI scan summary</button
                   ><button id="cancel-run" class="button quiet small" hidden>
                     Stop analysis</button
                   ><button id="select-run" class="button primary small" hidden>
@@ -309,11 +332,20 @@
           </section>
           <section id="view-tools" class="view" hidden>
             <div class="notice">
-              Built-in modules analyze supplied evidence. Nuclei and SARIF
-              results can be imported; external scanners are not launched by
-              Scannator.
+              Active pentest scans run built-in modules and any installed
+              external scanners found on PATH. Saved-evidence analysis stays
+              offline.
+            </div>
+            <div class="card-heading activity-heading">
+              <h2>Built-in modules</h2>
+              <span class="subtle">No external executable required</span>
             </div>
             <div id="tool-list" class="module-grid"></div>
+            <div class="card-heading activity-heading">
+              <h2>External scanner adapters</h2>
+              <span class="subtle" id="external-tool-note"></span>
+            </div>
+            <div id="external-tool-list" class="module-grid"></div>
           </section>
           <section id="view-settings" class="view" hidden>
             <article class="card settings-card">
@@ -536,6 +568,49 @@
               </div>
             </div>
           </section>
+          <section id="view-vulns" class="view" hidden>
+            <p class="section-note">
+              Detected library and dependency versions matched against OSV and
+              NVD advisory data. A version match is a lead, not proof of
+              exploitability; confirm the deployed version and advisory ranges.
+            </p>
+            <div class="toolbar">
+              <label class="search"
+                ><span>⌕</span
+                ><input
+                  id="vuln-search"
+                  placeholder="Search CVE, library or title"
+                  aria-label="Search vulnerabilities" /></label
+              ><select
+                id="vuln-severity"
+                aria-label="Filter vulnerability severity"
+              >
+                <option value="">All severities</option>
+                <option>critical</option>
+                <option>high</option>
+                <option>medium</option>
+                <option>low</option>
+                <option>info</option>
+              </select>
+            </div>
+            <div class="table-card">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Severity</th>
+                    <th>Advisory</th>
+                    <th>Library</th>
+                    <th>Fixed</th>
+                  </tr>
+                </thead>
+                <tbody id="vuln-rows"></tbody>
+              </table>
+              <div id="vuln-empty" class="table-empty" hidden>
+                No advisory lookups have run yet.
+              </div>
+            </div>
+            <div id="vuln-libraries" class="card wide"></div>
+          </section>
           <section id="view-plan" class="view" hidden>
             <div id="plan-list" class="plan-list"></div>
           </section>
@@ -672,6 +747,188 @@
         <span class="subtle">Advice never changes verification or triage.</span
         ><button id="ai-confirm" class="button primary">
           Send approved summary
+        </button>
+      </div>
+    </dialog>
+    <dialog id="scan-dialog" aria-labelledby="scan-title">
+      <form id="scan-form">
+        <div class="dialog-heading">
+          <div>
+            <div class="eyebrow">ACTIVE PENTEST SCAN</div>
+            <h2 id="scan-title">Scan an approved target.</h2>
+          </div>
+          <button
+            type="button"
+            class="icon-button close-dialog"
+            aria-label="Close scan"
+          >
+            ×
+          </button>
+        </div>
+        <p class="section-note">
+          Scannator sends real requests to the target host only. Confirm you are
+          authorized before continuing. A preflight plan is shown before the
+          scan starts.
+        </p>
+        <div class="form-grid">
+          <label
+            >Target URL<input
+              id="scan-target"
+              type="url"
+              required
+              maxlength="2048"
+              placeholder="https://app.example.test/" /></label
+          ><label
+            >Project name<input
+              id="scan-project"
+              maxlength="160"
+              placeholder="Client application pentest"
+          /></label>
+        </div>
+        <div class="form-grid">
+          <label
+            >Scan profile<select id="scan-profile">
+              <option value="quick">Quick · low request budget</option>
+              <option value="standard" selected>
+                Standard · common ports &amp; paths
+              </option>
+              <option value="deep">Deep · ports 1-1024, extended paths</option>
+            </select></label
+          ><label
+            >Request budget<input
+              id="scan-requests"
+              type="number"
+              min="1"
+              max="2000"
+              placeholder="Profile default"
+          /></label>
+        </div>
+        <fieldset class="scan-modules">
+          <legend>Modules</legend>
+          <label class="check-label"
+            ><input id="scan-mod-dns" type="checkbox" checked /><span
+              ><strong>DNS resolution</strong
+              ><small>Resolve the target and record addresses.</small></span
+            ></label
+          >
+          <label class="check-label"
+            ><input id="scan-mod-ports" type="checkbox" checked /><span
+              ><strong>TCP port scan</strong
+              ><small>Connect to the profile's port list.</small></span
+            ></label
+          >
+          <label class="check-label"
+            ><input id="scan-mod-http" type="checkbox" checked /><span
+              ><strong>HTTP crawl &amp; response review</strong
+              ><small
+                >Headers, cookies, forms, source patterns, links.</small
+              ></span
+            ></label
+          >
+          <label class="check-label"
+            ><input id="scan-mod-tls" type="checkbox" checked /><span
+              ><strong>TLS review</strong
+              ><small>Protocol version and certificate checks.</small></span
+            ></label
+          >
+          <label class="check-label"
+            ><input id="scan-mod-tech" type="checkbox" checked /><span
+              ><strong>Technology fingerprint</strong
+              ><small>Server, framework and library indicators.</small></span
+            ></label
+          >
+          <label class="check-label"
+            ><input id="scan-mod-content" type="checkbox" checked /><span
+              ><strong>Content discovery</strong
+              ><small>Bounded well-known paths and exposed files.</small></span
+            ></label
+          >
+          <label class="check-label"
+            ><input id="scan-mod-external" type="checkbox" checked /><span
+              ><strong>External scanner adapters</strong
+              ><small>Run installed tools such as Nuclei or Nmap.</small></span
+            ></label
+          >
+          <label class="check-label"
+            ><input id="scan-mod-vuln" type="checkbox" checked /><span
+              ><strong>Library vulnerability check</strong
+              ><small
+                >Match detected versions against OSV and NVD advisories.</small
+              ></span
+            ></label
+          >
+        </fieldset>
+        <div id="scan-tools-panel" class="connection-panel">
+          <div class="card-heading">
+            <h3>External tools</h3>
+            <span id="scan-tools-state" class="pill">Checking…</span>
+          </div>
+          <div id="scan-tools" class="scan-tool-grid"></div>
+          <small
+            >Only tools installed on PATH can run. Intrusive tools such as
+            sqlmap must be selected explicitly.</small
+          >
+        </div>
+        <details class="sdk-help">
+          <summary>Advanced options</summary>
+          <div class="form-grid">
+            <label
+              >Ports<input
+                id="scan-ports"
+                placeholder="80,443,8080 — profile default when empty"
+            /></label>
+            <label
+              >Maximum crawl pages<input
+                id="scan-pages"
+                type="number"
+                min="1"
+                max="100"
+                placeholder="Profile default"
+            /></label>
+          </div>
+        </details>
+        <label class="check-label"
+          ><input id="scan-ai-plan" type="checkbox" /><span
+            ><strong>Ask the configured LLM to review the plan</strong
+            ><small
+              >Sends only the target host, profile, module names and tool names.
+              Nothing is sent automatically.</small
+            ></span
+          ></label
+        >
+        <div id="scan-error" class="notice error" role="alert" hidden></div>
+        <div class="dialog-footer">
+          <p id="scan-mode-note">
+            The plan is shown next; no request is sent until you authorize it.
+          </p>
+          <button id="scan-review-submit" class="button primary" type="submit">
+            Review plan →
+          </button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="scan-plan-dialog" aria-labelledby="scan-plan-title">
+      <div class="dialog-heading">
+        <div>
+          <div class="eyebrow">PREFLIGHT CONFIRMATION</div>
+          <h2 id="scan-plan-title">Review before scanning.</h2>
+        </div>
+        <button
+          type="button"
+          class="icon-button close-dialog"
+          aria-label="Close scan plan"
+        >
+          ×
+        </button>
+      </div>
+      <div id="scan-plan-body"></div>
+      <div id="scan-plan-error" class="notice error" hidden role="alert"></div>
+      <div class="dialog-footer">
+        <span class="subtle"
+          >Active requests begin only after you authorize the scan.</span
+        ><button id="scan-plan-confirm" class="button primary">
+          Authorize &amp; start scan →
         </button>
       </div>
     </dialog>

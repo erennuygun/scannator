@@ -18,7 +18,13 @@ The API requires an unpredictable bearer token, exact loopback Host and same-ori
 
 Reports/workspaces use bounded JSON and private files. Writes replace regular destinations through a same-directory temporary file; directory ownership remains the user's responsibility. Windows permissions depend on parent ACLs.
 
-Threat boundaries include malicious evidence, imported metadata, hostile websites reaching localhost, a compromised renderer, untrusted AI responses and supply chains. Scannator does not defend against an administrator or malware already reading process memory/workspace files.
+Threat boundaries include malicious evidence, imported metadata, hostile websites reaching localhost, a compromised renderer, untrusted AI responses, external scanner output and supply chains. Scannator does not defend against an administrator or malware already reading process memory/workspace files.
+
+## Active scan boundary
+
+Active scans are an explicit, operator-confirmed action. The target is normalized to one HTTP(S) host; redirects and links outside that host are recorded but not followed. DNS uses the local resolver. The TCP scan is a bounded connect scan. HTTP responses are capped at 2 MiB, crawling at 100 pages, requests at 2,000 and a run at 15 minutes. External tools run without a shell, with bounded time and a small environment; their binaries come from the operator's `PATH`.
+
+The per-run preflight plan and optional LLM review happen before the first request. AI plan review uses only normalized target/profile/module/tool metadata. Scan summaries use normalized finding metadata. Neither can mark a finding verified or change triage. Library vulnerability checks contact `api.osv.dev` and `services.nvd.nist.gov` with library names and versions only; they do not send target data.
 
 AI secrets never enter reports. Approved summaries are bound to report fingerprints and configuration generations. Responses are schema-checked text. The SDK bridge is separately started; account authentication/model transport belong to the provider CLI.
 

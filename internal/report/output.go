@@ -44,8 +44,16 @@ func Decode(input io.Reader) (Report, error) {
 	if len(result.Notes) > 1000 || len(result.Errors) > 10000 {
 		return Report{}, errors.New("report exceeds metadata limits")
 	}
-	if len(result.Findings) > 20000 || len(result.Assets) > 20000 || len(result.Artifacts) > 1000 || len(result.Dependencies) > 20000 || len(result.DNSRecords) > 5000 {
+	if len(result.Findings) > 20000 || len(result.Assets) > 20000 || len(result.Artifacts) > 1000 || len(result.Dependencies) > 20000 || len(result.DNSRecords) > 5000 || len(result.Advisories) > 5000 {
 		return Report{}, errors.New("report exceeds item limits")
+	}
+	if result.Scan != nil {
+		if len(result.Scan.Target) > 2048 || len(result.Scan.Host) > 253 || len(result.Scan.ResolvedIPs) > 256 || len(result.Scan.OpenPorts) > 65535 || len(result.Scan.Technologies) > 256 || len(result.Scan.Tools) > 32 || len(result.Scan.Libraries) > 256 {
+			return Report{}, errors.New("report exceeds scan metadata limits")
+		}
+		if result.Scan.AISummary != nil && (len(result.Scan.AISummary.TopRisks) > 20 || len(result.Scan.AISummary.NextSteps) > 20) {
+			return Report{}, errors.New("report exceeds AI summary limits")
+		}
 	}
 	for _, f := range result.Findings {
 		if len(f.ID) != 20 {
@@ -146,6 +154,52 @@ func markdown(r Report) []byte {
 	for _, note := range r.Notes {
 		fmt.Fprintf(&out, "- %s\n", md(note))
 	}
+	if r.Scan != nil {
+		s := r.Scan
+		fmt.Fprintf(&out, "\n## Active scan\n\n- Target: %s\n- Host: %s\n- Profile: %s\n- HTTP requests: %d\n- Pages crawled: %d\n", md(s.Target), md(s.Host), md(s.Profile), s.Requests, s.PagesCrawled)
+		if s.TLSVersion != "" {
+			fmt.Fprintf(&out, "- TLS: %s · %s\n", md(s.TLSVersion), md(s.TLSCipher))
+		}
+		if len(s.ResolvedIPs) > 0 {
+			fmt.Fprintf(&out, "- Resolved addresses: %s\n", md(strings.Join(s.ResolvedIPs, ", ")))
+		}
+		if len(s.OpenPorts) > 0 {
+			out.WriteString("\n### Open services\n\n| Port | Service | Severity |\n| --- | --- | --- |\n")
+			for _, port := range s.OpenPorts {
+				fmt.Fprintf(&out, "| %d/tcp | %s | %s |\n", port.Port, md(port.Service), md(port.Severity))
+			}
+		}
+		if len(s.Technologies) > 0 {
+			fmt.Fprintf(&out, "\nTechnologies: %s\n", md(strings.Join(s.Technologies, ", ")))
+		}
+		if len(s.Tools) > 0 {
+			out.WriteString("\n### External tools\n\n| Tool | Status | Findings | Detail |\n| --- | --- | --- | --- |\n")
+			for _, tool := range s.Tools {
+				fmt.Fprintf(&out, "| %s | %s | %d | %s |\n", md(tool.Name), md(tool.Status), tool.Findings, md(tool.Detail))
+			}
+		}
+		if s.AISummary != nil {
+			fmt.Fprintf(&out, "\n### AI scan summary (%s)\n\n%s\n", md(s.AISummary.Model), md(s.AISummary.Summary))
+			if len(s.AISummary.TopRisks) > 0 {
+				out.WriteString("\n**Top risks**\n\n")
+				for _, risk := range s.AISummary.TopRisks {
+					fmt.Fprintf(&out, "- %s\n", md(risk))
+				}
+			}
+			if len(s.AISummary.NextSteps) > 0 {
+				out.WriteString("\n**Next steps**\n\n")
+				for _, step := range s.AISummary.NextSteps {
+					fmt.Fprintf(&out, "- %s\n", md(step))
+				}
+			}
+		}
+	}
+	if len(r.Advisories) > 0 {
+		out.WriteString("\n## Advisories\n\n| Severity | ID | Library | Version | Fixed | CWE |\n| --- | --- | --- | --- | --- | --- |\n")
+		for _, advisory := range r.Advisories {
+			fmt.Fprintf(&out, "| %s | %s | %s | %s | %s | %s |\n", md(advisory.Severity), md(advisory.ID), md(advisory.Library), md(advisory.Version), md(advisory.Fixed), md(advisory.CWE))
+		}
+	}
 	if len(r.Groups) > 0 {
 		out.WriteString("\n## Finding groups\n\n| Type | Severity | Instances | CWE |\n| --- | --- | --- | --- |\n")
 		for _, g := range r.Groups {
@@ -240,6 +294,13 @@ const htmlTemplate = `<!doctype html>
 <style>body{font:15px system-ui;background:#10151d;color:#e8edf6;max-width:1000px;margin:50px auto;padding:24px}h1{font-size:36px}h2{font-size:20px}small,p,li{color:#b1bed1;line-height:1.7}article{border:1px solid #324055;border-radius:14px;padding:22px;margin:18px 0}code{word-break:break-all}header{border-bottom:1px solid #324055;padding-bottom:24px}.severity{color:#8ee3c3;text-transform:uppercase;font-size:12px}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:10px;border-bottom:1px solid #324055;overflow-wrap:anywhere}</style>
 <header><p>SCANNATOR / ASSESSMENT REPORT</p><h1>{{.Project}}</h1><p>{{len .Findings}} findings · {{len .Assets}} observed assets · {{len .Dependencies}} dependencies</p><small>{{.GeneratedAt}}</small></header>
 <ul>{{range .Notes}}<li>{{.}}</li>{{end}}</ul>
+{{with .Scan}}<h2>Active scan</h2><table><tr><th>Target</th><td>{{.Target}}</td></tr><tr><th>Host</th><td>{{.Host}}</td></tr><tr><th>Profile</th><td>{{.Profile}}</td></tr><tr><th>Requests</th><td>{{.Requests}}</td></tr><tr><th>Pages crawled</th><td>{{.PagesCrawled}}</td></tr>{{if .TLSVersion}}<tr><th>TLS</th><td>{{.TLSVersion}} · {{.TLSCipher}}</td></tr>{{end}}</table>
+{{if .OpenPorts}}<h3>Open services</h3><table><tr><th>Port</th><th>Service</th><th>Severity</th></tr>{{range .OpenPorts}}<tr><td>{{.Port}}/tcp</td><td>{{.Service}}</td><td>{{.Severity}}</td></tr>{{end}}</table>{{end}}
+{{if .Technologies}}<p><b>Technologies:</b> {{range .Technologies}}{{.}} · {{end}}</p>{{end}}
+{{if .Tools}}<h3>External tools</h3><table><tr><th>Tool</th><th>Status</th><th>Findings</th><th>Detail</th></tr>{{range .Tools}}<tr><td>{{.Name}}</td><td>{{.Status}}</td><td>{{.Findings}}</td><td>{{.Detail}}</td></tr>{{end}}</table>{{end}}
+{{with .AISummary}}<h3>AI scan summary ({{.Model}})</h3><p>{{.Summary}}</p>{{if .TopRisks}}<h4>Top risks</h4><ul>{{range .TopRisks}}<li>{{.}}</li>{{end}}</ul>{{end}}{{if .NextSteps}}<h4>Next steps</h4><ul>{{range .NextSteps}}<li>{{.}}</li>{{end}}</ul>{{end}}{{end}}
+{{end}}
+{{if .Advisories}}<h2>Advisories</h2><table><tr><th>Severity</th><th>ID</th><th>Library</th><th>Fixed</th><th>Summary</th></tr>{{range .Advisories}}<tr><td>{{.Severity}}</td><td><a href="{{.URL}}">{{.ID}}</a></td><td>{{.Library}} {{.Version}}</td><td>{{.Fixed}}</td><td>{{.Summary}}</td></tr>{{end}}</table>{{end}}
 <h2>Finding groups</h2><table><tr><th>Type</th><th>Severity</th><th>Instances</th><th>CWE</th></tr>{{range .Groups}}<tr><td>{{.Title}}</td><td>{{.Severity}}</td><td>{{.Count}}</td><td>{{.CWE}}</td></tr>{{end}}</table>
 {{range .Findings}}<article><span class="severity">{{.Severity}} · {{.Status}} · {{.Confidence}} confidence</span><h2>{{.Title}}</h2><small>{{.Artifact}} · line {{.Line}} · {{.Rule}} · {{.Source}}</small><p><b>Description:</b> {{.Description}}</p><p><b>Potential impact:</b> {{.Impact}}</p><p><b>Verification:</b> {{.Verification}} · {{.CWE}}</p><details><summary>Evidence, remediation and review history</summary><p>{{.Evidence}}</p><p><b>Review / remediation:</b> {{.Remediation}}</p>{{if .URL}}<p><code>{{.URL}}</code></p>{{end}}{{if .Note}}<p><b>Triage:</b> {{.Note}}</p>{{end}}{{range .References}}<p><a href="{{.}}" rel="noreferrer">{{.}}</a></p>{{end}}{{if .AIReview}}<p><b>AI advisory ({{.AIReview.Assessment}}, {{.AIReview.Confidence}} confidence):</b> {{.AIReview.Reason}}</p>{{end}}{{range .Audit}}<p><b>Audit:</b> {{.At}} · {{.Action}} · {{.Status}} · {{.Verification}} · {{.Note}}</p>{{end}}</details><small>ID {{.ID}}</small></article>{{end}}
 <h2>Observed assets</h2><table><thead><tr><th>URL</th><th>Kind</th><th>In scope</th></tr></thead><tbody>{{range .Assets}}<tr><td>{{.URL}}</td><td>{{.Kind}}</td><td>{{.InScope}}</td></tr>{{end}}</tbody></table>

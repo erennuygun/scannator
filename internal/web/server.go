@@ -167,6 +167,10 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 			s.runEndpoint(w, r)
 			return
 		}
+		if strings.HasPrefix(r.URL.Path, "/api/scan") {
+			s.scanEndpoint(w, r)
+			return
+		}
 		if strings.HasPrefix(r.URL.Path, "/api/ai/") {
 			s.aiEndpoint(w, r)
 			return

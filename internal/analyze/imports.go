@@ -170,15 +170,18 @@ type checklistItem struct {
 
 func Checklist() []checklistItem {
 	return []checklistItem{
-		{"Scope", "Record included and excluded hosts, contacts and evidence handling requirements.", "Engagement scope file"},
-		{"Inventory", "Review observed URLs, scripts, forms and external origins in supplied captures.", "HAR and saved HTML"},
-		{"DNS", "Review approved DNS inventory and authoritative configuration with the system owner.", "Owner-provided DNS export and change records"},
-		{"Source", "Review secret candidates, HTML form behavior and JavaScript DOM-writing patterns.", "Saved HTML and JavaScript"},
-		{"Configuration", "Review response headers, cookie flags and transport requirements.", "Saved HTTP responses or HAR"},
+		{"Scope", "Record included and excluded hosts, contacts and authorization for active requests.", "Engagement scope file"},
+		{"Plan", "Choose a scan profile, module and tool set, then review the preflight plan (optionally with an LLM).", "Confirmed scan plan"},
+		{"Recon", "Resolve the approved host and review open TCP services.", "DNS records and port list"},
+		{"Inventory", "Review crawled pages, scripts, forms and external origins in scope.", "HTTP crawl and observed assets"},
+		{"DNS", "Review approved DNS inventory and authoritative configuration with the system owner.", "Active resolution and owner-provided DNS export"},
+		{"Source", "Review secret candidates, HTML form behavior and JavaScript DOM-writing patterns.", "Crawled responses and saved source"},
+		{"Configuration", "Review response headers, cookie flags, TLS and transport requirements.", "HTTP responses and TLS handshake"},
+		{"Content", "Review exposed files, documentation and debug endpoints discovered by bounded probes.", "Content discovery results"},
 		{"Dependencies", "Compare exact deployed packages with your maintained advisory source.", "Lockfiles and an independently reviewed advisory report"},
-		{"Validation", "Review results produced by approved assessment processes; separate indicators from verified findings.", "Nuclei JSONL or SARIF imports"},
+		{"Validation", "Review results produced by built-in modules and external scanners; separate observations from verified findings.", "Active scan report and tool output"},
 		{"Reporting", "Triage findings, record evidence gaps and export a redacted report.", "JSON, Markdown, HTML or SARIF"},
-		{"Retest", "Compare equivalent evidence sets; manually verify apparent resolution.", "Two Scannator reports and a retest record"},
+		{"Retest", "Compare equivalent scans; manually verify apparent resolution.", "Two Scannator reports and a retest record"},
 	}
 }
 

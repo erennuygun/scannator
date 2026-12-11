@@ -108,6 +108,39 @@ func unusedModuleReason(id, mode string) string {
 	if mode == "import" || mode == "opened-report" || mode == "restored" {
 		return "Opened report; analysis was not replayed."
 	}
+	if mode == "active-scan" {
+		switch id {
+		case "lab-capture":
+			return "Active scans crawl the approved target directly; the local lab capture module is not used."
+		case "ingestion", "capture-review", "package-inventory", "report-import":
+			return "Saved-evidence import is not part of an active scan."
+		case "secret-review", "source-review", "asset-inventory", "header-review":
+			return "Response review ran as part of the HTTP crawl module."
+		case "dns-resolution":
+			return "DNS resolution was disabled or not selected for this scan."
+		case "port-scan":
+			return "Port scanning was disabled or not selected for this scan."
+		case "http-crawl":
+			return "HTTP crawling was disabled or not selected for this scan."
+		case "tls-review":
+			return "TLS review was disabled, not selected, or the target is HTTP."
+		case "tech-fingerprint":
+			return "Technology fingerprinting was disabled or not selected for this scan."
+		case "content-discovery":
+			return "Content discovery was disabled or not selected for this scan."
+		case "external-tools":
+			return "No external scanner was selected or installed on PATH."
+		case "vuln-check":
+			return "Library vulnerability checking was disabled, or no versioned library was detected."
+		case "scan-plan":
+			return "The preflight plan module did not run."
+		case "scan-summary":
+			return "No AI scan summary was requested."
+		case "ai-review":
+			return "Per-finding AI advice was not requested."
+		}
+		return "This module does not apply to active scans."
+	}
 	switch id {
 	case "lab-capture":
 		return "Saved-evidence mode does not make HTTP requests."

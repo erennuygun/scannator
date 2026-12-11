@@ -9,10 +9,13 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/erennuygun/scannator/internal/analyze"
 	"github.com/erennuygun/scannator/internal/report"
+	"github.com/erennuygun/scannator/internal/scan"
 	"github.com/erennuygun/scannator/internal/web"
 )
 
@@ -21,10 +24,12 @@ const Help = `Scannator — local web security assessment workbench
 Usage:
   scannator init       --name "Assessment" --host app.example.test
   scannator analyze    --scope scope.json --base-url https://app.example.test evidence/
+  scannator scan       --target https://app.example.test --name "Assessment" [--yes]
   scannator import     --scope scope.json nuclei.jsonl results.sarif
   scannator summary    report.json
   scannator report     --input report.json --format html --out report.html
   scannator triage     --report report.json --id ID --status in_review --note "Review context"
+  scannator vulncheck  --report report.json [--out report.json]
   scannator diff       previous.json current.json
   scannator serve      [--report report.json] [--listen 127.0.0.1:0]
   scannator rules
@@ -35,8 +40,10 @@ Analyze supplied HTML, JavaScript, HAR, saved HTTP responses and package manifes
 Import existing Nuclei JSONL and SARIF results. Export JSON, Markdown, HTML or SARIF.
 Source patterns are review indicators; imported findings remain unverified.
 Use COMMAND --help for flags. CLI evidence analysis makes no target requests.
-The dashboard also offers a single-root HTTP check for a local Juice Shop lab.
-External scanners are not executed.
+scannator scan actively scans one approved host (DNS, TCP ports, HTTP crawl,
+TLS, technology, content discovery, OSV/NVD library checks and installed tools).
+scannator vulncheck enriches an existing report with OSV/NVD advisory matches.
+The dashboard adds an LLM review of the scan plan before it starts.
 `
 
 func Run(args []string, out, errOut io.Writer, version string) int {
@@ -55,12 +62,16 @@ func Run(args []string, out, errOut io.Writer, version string) int {
 		err = initScope(args[1:], out, errOut)
 	case "analyze", "import":
 		code, err = analyzeCommand(args[1:], out, errOut)
+	case "scan":
+		code, err = scanCommand(args[1:], out, errOut)
 	case "summary":
 		err = summary(args[1:], out)
 	case "report":
 		err = convert(args[1:], out, errOut)
 	case "triage":
 		err = triage(args[1:], out, errOut)
+	case "vulncheck":
+		err = vulncheckCommand(args[1:], out, errOut)
 	case "diff":
 		err = diff(args[1:], out)
 	case "serve":
@@ -179,6 +190,112 @@ func analyzeCommand(args []string, out, errOut io.Writer) (int, error) {
 	}
 	return 0, nil
 }
+
+func scanCommand(args []string, out, errOut io.Writer) (int, error) {
+	set := flags("scan", errOut)
+	target := set.String("target", "", "HTTP(S) target URL (required)")
+	name := set.String("name", "", "Engagement name; defaults to the target host")
+	profile := set.String("profile", "standard", "quick, standard or deep")
+	output := set.String("out", "", "Output file; defaults to stdout")
+	format := set.String("format", "json", "json, md, html or sarif")
+	force := set.Bool("force", false, "Replace an existing output file")
+	yes := set.Bool("yes", false, "Confirm that active scanning is authorized")
+	planOnly := set.Bool("plan", false, "Print the local preflight plan and exit")
+	portsValue := set.String("ports", "", "Comma-separated TCP ports; defaults to the profile")
+	toolsValue := set.String("tools", "", "Comma-separated external tools (nuclei,nmap,nikto,whatweb,testssl,subfinder,gobuster,sqlmap)")
+	pages := set.Int("pages", 0, "Maximum crawl pages")
+	requests := set.Int("requests", 0, "Maximum HTTP request budget")
+	failOn := set.String("fail-on", "", "Exit 2 if open findings meet info, low, medium, high or critical")
+	noDNS := set.Bool("no-dns", false, "Skip DNS resolution")
+	noPorts := set.Bool("no-ports", false, "Skip the TCP port scan")
+	noHTTP := set.Bool("no-http", false, "Skip the HTTP crawl")
+	noTLS := set.Bool("no-tls", false, "Skip TLS review")
+	noTech := set.Bool("no-tech", false, "Skip technology fingerprinting")
+	noContent := set.Bool("no-content", false, "Skip content discovery")
+	noExternal := set.Bool("no-external", false, "Skip external scanner adapters")
+	noVuln := set.Bool("no-vuln", false, "Skip OSV/NVD library vulnerability checks")
+	if err := set.Parse(args); err != nil {
+		return 0, err
+	}
+	if set.NArg() != 0 {
+		return 0, errors.New("scan does not accept positional arguments; use --target")
+	}
+	if *target == "" {
+		return 0, errors.New("--target is required")
+	}
+	if !scan.ValidProfile(*profile) {
+		return 0, errors.New("--profile must be quick, standard or deep")
+	}
+	if *failOn != "" && !validSeverity(*failOn) {
+		return 0, errors.New("invalid --fail-on severity")
+	}
+	options := scan.Options{Target: *target, Project: *name, Profile: *profile, MaxPages: *pages, MaxRequests: *requests}
+	options.EnableDNS = !*noDNS
+	options.EnablePorts = !*noPorts
+	options.EnableHTTP = !*noHTTP
+	options.EnableTLS = !*noTLS
+	options.EnableTech = !*noTech
+	options.EnableContent = !*noContent
+	options.EnableExternal = !*noExternal
+	options.EnableVuln = !*noVuln
+	options.NVDKey = os.Getenv("NVD_API_KEY")
+	if *portsValue != "" {
+		for _, value := range strings.Split(*portsValue, ",") {
+			port, err := strconv.Atoi(strings.TrimSpace(value))
+			if err != nil || port < 1 || port > 65535 {
+				return 0, errors.New("--ports must contain numbers between 1 and 65535")
+			}
+			options.Ports = append(options.Ports, port)
+		}
+	}
+	if *toolsValue != "" {
+		for _, value := range strings.Split(*toolsValue, ",") {
+			if value = strings.TrimSpace(strings.ToLower(value)); value != "" {
+				options.Tools = append(options.Tools, value)
+			}
+		}
+	}
+	plan := scan.BuildPlan(options)
+	if plan.Verdict == "invalid" {
+		return 0, errors.New(plan.Notes[0])
+	}
+	if *planOnly {
+		return 0, json.NewEncoder(out).Encode(plan)
+	}
+	if !*yes {
+		lines, _ := json.MarshalIndent(plan, "", "  ")
+		fmt.Fprintf(out, "Preflight plan:\n%s\n\nRe-run with --yes to start this active scan.\n", lines)
+		return 0, nil
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	result, err := scan.Run(ctx, options)
+	if err != nil {
+		return 0, err
+	}
+	data, err := report.Encode(result.Report, *format)
+	if err != nil {
+		return 0, err
+	}
+	if err = emit(data, *output, *force, out); err != nil {
+		return 0, err
+	}
+	if *output != "" {
+		fmt.Fprintf(errOut, "Active scan finished: %d requests, %d findings, %d open ports, %d pages.\n", result.Scan.Requests, len(result.Report.Findings), len(result.Scan.OpenPorts), result.Scan.PagesCrawled)
+	}
+	for _, tool := range result.Scan.Tools {
+		fmt.Fprintf(errOut, "  %-12s %s · %d findings\n", tool.Name, tool.Status, tool.Findings)
+	}
+	if *failOn != "" {
+		for _, f := range result.Report.Findings {
+			if (f.Status == "open" || f.Status == "in_review") && report.Rank(f.Severity) >= report.Rank(*failOn) {
+				return 2, nil
+			}
+		}
+	}
+	return 0, nil
+}
+
 func validSeverity(value string) bool {
 	return value == "info" || value == "low" || value == "medium" || value == "high" || value == "critical"
 }
@@ -199,6 +316,12 @@ func summary(args []string, out io.Writer) error {
 		return err
 	}
 	fmt.Fprintf(out, "%s\n%d artifacts · %d findings · %d observed assets · %d dependencies\n", r.Project, len(r.Artifacts), len(r.Findings), len(r.Assets), len(r.Dependencies))
+	if r.Scan != nil {
+		fmt.Fprintf(out, "Active scan: %s · %s profile · %d requests · %d pages · %d open ports\n", r.Scan.Target, r.Scan.Profile, r.Scan.Requests, r.Scan.PagesCrawled, len(r.Scan.OpenPorts))
+		for _, tool := range r.Scan.Tools {
+			fmt.Fprintf(out, "  tool %-12s %s · %d findings\n", tool.Name, tool.Status, tool.Findings)
+		}
+	}
 	for _, severity := range []string{"critical", "high", "medium", "low", "info"} {
 		count := 0
 		for _, f := range r.Findings {
@@ -271,6 +394,57 @@ func triage(args []string, out, errOut io.Writer) error {
 		return err
 	}
 	fmt.Fprintln(out, "Finding triage updated.")
+	return nil
+}
+
+func vulncheckCommand(args []string, out, errOut io.Writer) error {
+	set := flags("vulncheck", errOut)
+	input := set.String("report", "", "Scannator report with dependencies or detected libraries (required)")
+	output := set.String("out", "", "Output file; defaults to updating --report")
+	noOSV := set.Bool("no-osv", false, "Skip OSV package advisory lookups")
+	noNVD := set.Bool("no-nvd", false, "Skip NVD CPE advisory lookups")
+	timeout := set.Int("timeout", 45, "Total advisory lookup timeout in seconds")
+	force := set.Bool("force", false, "Replace an existing --out file")
+	if err := set.Parse(args); err != nil {
+		return err
+	}
+	if *input == "" || set.NArg() != 0 {
+		return errors.New("vulncheck requires --report and no positional arguments")
+	}
+	if *timeout < 5 || *timeout > 300 {
+		return errors.New("--timeout must be between 5 and 300 seconds")
+	}
+	r, err := report.Load(*input)
+	if err != nil {
+		return err
+	}
+	libraries := scan.LibrariesFromReport(r)
+	if len(libraries) == 0 {
+		return errors.New("report has no versioned libraries or dependencies; run an active scan or import package manifests first")
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	result := scan.CheckReport(ctx, &r, scan.Options{
+		EnableVuln: true, VulnOSV: !*noOSV, VulnNVD: !*noNVD,
+		NVDKey: os.Getenv("NVD_API_KEY"), VulnTimeout: time.Duration(*timeout) * time.Second,
+	})
+	data, err := report.Encode(r, "json")
+	if err != nil {
+		return err
+	}
+	target := *output
+	if target == "" {
+		target = *input
+		fmt.Fprintf(errOut, "Checked %d libraries: %d advisories (%d lookup errors). Report updated in place.\n", len(libraries), len(result.Advisories), len(result.Errors))
+		if err = report.WriteFile(target, data, true); err != nil {
+			return err
+		}
+		return nil
+	}
+	if err = report.WriteFile(target, data, *force); err != nil {
+		return err
+	}
+	fmt.Fprintf(errOut, "Checked %d libraries: %d advisories. Output written.\n", len(libraries), len(result.Advisories))
 	return nil
 }
 

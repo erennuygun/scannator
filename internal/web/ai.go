@@ -208,6 +208,8 @@ func (s *Server) aiEndpoint(w http.ResponseWriter, r *http.Request) {
 		s.json(w, preview)
 	case r.URL.Path == "/api/ai/review" && r.Method == "POST":
 		s.reviewAI(w, r)
+	case r.URL.Path == "/api/ai/scan-summary" && r.Method == "POST":
+		s.scanSummary(w, r)
 	default:
 		http.NotFound(w, r)
 	}
@@ -344,4 +346,150 @@ func callAI(ctx context.Context, config aiSettings, preview *aiPreview) ([]aiRes
 		seen[item.ID] = true
 	}
 	return answer.Reviews, nil
+}
+
+// completeAI sends a minimal, already-redacted prompt to the configured chat
+// provider and returns the assistant content. Redirects are blocked and the
+// response is bounded, like the advisory preview path.
+func completeAI(ctx context.Context, config aiSettings, system, user string) (string, error) {
+	body := map[string]any{
+		"model":    config.Model,
+		"messages": []map[string]string{{"role": "system", "content": system}, {"role": "user", "content": user}},
+		"stream":   false,
+	}
+	if config.Provider == "ollama" {
+		body["format"] = "json"
+	} else {
+		body["response_format"] = map[string]string{"type": "json_object"}
+	}
+	payload, err := json.Marshal(body)
+	if err != nil {
+		return "", errors.New("could not build provider request")
+	}
+	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
+	defer cancel()
+	request, err := http.NewRequestWithContext(ctx, "POST", aiDestination(config), bytes.NewReader(payload))
+	if err != nil {
+		return "", errors.New("invalid provider request")
+	}
+	request.Header.Set("Content-Type", "application/json")
+	if config.Key != "" {
+		request.Header.Set("Authorization", "Bearer "+config.Key)
+	}
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.Proxy = nil
+	defer transport.CloseIdleConnections()
+	client := &http.Client{Transport: transport, Timeout: 90 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return errors.New("provider redirects are blocked") }}
+	response, err := client.Do(request)
+	if err != nil {
+		return "", errors.New("AI provider could not be reached; verify its endpoint and model")
+	}
+	defer response.Body.Close()
+	if response.StatusCode != 200 {
+		return "", errors.New("AI provider rejected the request; verify configuration and provider limits")
+	}
+	raw, err := io.ReadAll(io.LimitReader(response.Body, (1<<20)+1))
+	if err != nil || len(raw) > 1<<20 {
+		return "", errors.New("AI response exceeds the size limit")
+	}
+	var envelope struct {
+		Message struct {
+			Content string `json:"content"`
+		} `json:"message"`
+		Choices []struct {
+			Message struct {
+				Content string `json:"content"`
+			} `json:"message"`
+		} `json:"choices"`
+	}
+	if json.Unmarshal(raw, &envelope) != nil {
+		return "", errors.New("invalid AI response envelope")
+	}
+	content := envelope.Message.Content
+	if config.Provider != "ollama" && len(envelope.Choices) > 0 {
+		content = envelope.Choices[0].Message.Content
+	}
+	if strings.TrimSpace(content) == "" {
+		return "", errors.New("AI response was empty")
+	}
+	return content, nil
+}
+
+const scanSummarySystem = "You summarize a completed authorized web security scan from normalized finding metadata only. Do not invent tests, exploit results or file contents. Distinguish observations from verified issues. Return only JSON: {\"summary\":\"short executive summary\",\"top_risks\":[\"risk with severity\"],\"next_steps\":[\"validation step\"]}. Keep each item under 400 characters. No tools, payloads or execution instructions."
+
+type scanSummaryResult struct {
+	Summary  string   `json:"summary"`
+	TopRisks []string `json:"top_risks"`
+	Next     []string `json:"next_steps"`
+}
+
+func (s *Server) scanSummary(w http.ResponseWriter, r *http.Request) {
+	var input struct {
+		Confirm bool `json:"confirm_send"`
+	}
+	if decodeSmall(w, r, &input) != nil || !input.Confirm {
+		s.fail(w, "explicitly confirm sending the normalized scan summary", http.StatusBadRequest)
+		return
+	}
+	select {
+	case s.work <- struct{}{}:
+		defer func() { <-s.work }()
+	default:
+		s.fail(w, "another analysis or AI request is running", http.StatusConflict)
+		return
+	}
+	s.mu.RLock()
+	config := s.ai
+	current := s.current
+	runID := s.currentRunID
+	var fingerprintBefore string
+	if current != nil {
+		fingerprintBefore = fingerprint(current)
+	}
+	s.mu.RUnlock()
+	if !config.Enabled || current == nil || current.Scan == nil {
+		s.fail(w, "enable AI and open a completed active-scan report first", http.StatusConflict)
+		return
+	}
+	items := make([]map[string]any, 0, len(current.Findings))
+	for _, f := range current.Findings {
+		if len(items) >= 200 {
+			break
+		}
+		items = append(items, map[string]any{"id": f.ID, "severity": f.Severity, "category": f.Category, "cwe": f.CWE, "confidence": f.Confidence, "source": f.Source})
+	}
+	payload, _ := json.Marshal(map[string]any{"profile": current.Scan.Profile, "open_ports": len(current.Scan.OpenPorts), "pages_crawled": current.Scan.PagesCrawled, "tools": current.Scan.Tools, "finding_count": len(current.Findings), "findings": items})
+	s.progress(runID, analyze.Progress{At: time.Now().UTC(), ModuleID: "scan-summary", State: "running", Detail: "Summarizing approved finding metadata"})
+	content, err := completeAI(r.Context(), config, scanSummarySystem, string(payload))
+	if err != nil {
+		s.progress(runID, analyze.Progress{At: time.Now().UTC(), ModuleID: "scan-summary", State: "failed", Detail: "AI scan summary request failed"})
+		s.fail(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+	var result scanSummaryResult
+	if json.Unmarshal([]byte(content), &result) != nil {
+		s.progress(runID, analyze.Progress{At: time.Now().UTC(), ModuleID: "scan-summary", State: "failed", Detail: "AI scan summary schema mismatch"})
+		s.fail(w, "AI summary did not match the expected schema", http.StatusBadGateway)
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.current == nil || fingerprint(s.current) != fingerprintBefore || s.current.Scan == nil {
+		s.fail(w, "report changed during summary; advice was discarded", http.StatusConflict)
+		return
+	}
+	copy := s.current.Copy()
+	copy.Scan.AISummary = &report.ScanAISummary{
+		Summary:     report.Clean(report.Redact(result.Summary), 4000),
+		TopRisks:    boundedStrings(result.TopRisks, 20, 500),
+		NextSteps:   boundedStrings(result.Next, 20, 500),
+		Model:       report.Clean(report.Redact(config.Model), 120),
+		GeneratedAt: time.Now().UTC(),
+	}
+	if err := s.commitLocked(copy); err != nil {
+		s.fail(w, "could not save AI scan summary", http.StatusInternalServerError)
+		return
+	}
+	s.progress(runID, analyze.Progress{At: time.Now().UTC(), ModuleID: "scan-summary", State: "completed", Detail: "AI scan summary saved"})
+	s.json(w, copy)
 }
