@@ -1,0 +1,235 @@
+internal/web/ai.go
+  s_65f7cca7f91dcb::t_2df7d78219c22a 211-212
+  s_65f7cca7f91dcb::t_5e63ae4cc47461 350-495
+docs/CAPABILITIES.md
+  s_65f7cca7f91dcb::t_40c431a4ae7fa8 77,79
+  s_65f7cca7f91dcb::t_2760c6693cdadc 52-57
+  s_65f7cca7f91dcb::t_33a7383253892a 3,5-22,25-51,61,64-65,67-69,75
+  s_65f7cca7f91dcb::t_c572adc49f5708 23-24
+  s_65f7cca7f91dcb::t_cebd3aaa932532 76
+internal/report/output.go
+  s_65f7cca7f91dcb::t_02658a94d8dbeb 297-302
+  s_65f7cca7f91dcb::t_39bb6b9e829b45 303
+  s_65f7cca7f91dcb::t_777bce11b5c900 50,52-57
+  s_65f7cca7f91dcb::t_5350811872f2a8 157-196
+  s_65f7cca7f91dcb::t_2c8bd865d2aa38 47,51
+  s_65f7cca7f91dcb::t_fb94feca544578 197-202
+internal/scan/vuln.go
+  s_65f7cca7f91dcb::t_6585961f956398 1-8,10-66,68-105,107,109-110,186-233
+  s_65f7cca7f91dcb::t_4a5bd7ad3a8e84 9
+  s_65f7cca7f91dcb::t_fcfb62e0d393e4 67
+  s_65f7cca7f91dcb::t_ccdaf6bb28eb53 106,111-185
+  s_65f7cca7f91dcb::t_af3359a9e8aaaf 108
+internal/report/model.go
+  s_65f7cca7f91dcb::t_be236a66db6c6a 7,113,115-125,330,345-355,370-445
+  s_65f7cca7f91dcb::t_3e3d8a10a3728c 185-188
+  s_65f7cca7f91dcb::t_81031bd67737ad 171
+  s_65f7cca7f91dcb::t_6d973c33cc01a5 308
+  s_65f7cca7f91dcb::t_d714ed4bfb33b1 359,362-363,367
+  s_65f7cca7f91dcb::t_f7e3225d22bb5d 356-358,364-366
+  s_65f7cca7f91dcb::t_01d668d8d72110 298-300
+  s_65f7cca7f91dcb::t_13c81eba49906b 191-195,197-205
+  s_65f7cca7f91dcb::t_02dd2a34becb61 79-101,128-134,138-145,160
+  s_65f7cca7f91dcb::t_4c99bebb8664f3 102-103,105-112,114,126-127,135
+  s_65f7cca7f91dcb::t_602fe975a7ed40 331-344
+  s_65f7cca7f91dcb::t_5f75ad7a71e226 104
+  s_65f7cca7f91dcb::t_05752efe868c1d 136-137
+  s_65f7cca7f91dcb::t_f137b81c07f005 196
+  s_65f7cca7f91dcb::t_38b91fc98bb65f 156
+  s_65f7cca7f91dcb::t_95bbb83818ed12 360-361,368-369
+  s_65f7cca7f91dcb::t_236be57109892d 44
+internal/scan/profile.go
+  s_65f7cca7f91dcb::t_93ae59a8ca0f1f 88-96
+  s_65f7cca7f91dcb::t_302e76d2a1f8f1 1-87,97-127
+internal/report/catalog.go
+  s_65f7cca7f91dcb::t_2551375fc7e270 202-203
+  s_65f7cca7f91dcb::t_688859b0c57bf9 253-256,261-265
+  s_65f7cca7f91dcb::t_f467a521e750fd 198-201
+  s_65f7cca7f91dcb::t_b84d4bacd572e8 83,85-101
+  s_65f7cca7f91dcb::t_10ec14010483ea 115-147
+  s_65f7cca7f91dcb::t_ad46a88546390a 39-40,42-46,73-82,84,102-114
+  s_65f7cca7f91dcb::t_3735e95ea55804 233-239
+  s_65f7cca7f91dcb::t_30351a2c47c1d3 41,47-72
+internal/analyze/progress.go
+  s_65f7cca7f91dcb::t_ee0b1bba0441fb 43
+  s_65f7cca7f91dcb::t_5adcb313c42982 35-42,44
+internal/scan/plan.go
+  s_65f7cca7f91dcb::t_cb5b2ea27b69f1 1-92,97-120
+  s_65f7cca7f91dcb::t_1900b2cdccdab3 93-96
+internal/analyze/text.go
+  s_65f7cca7f91dcb::t_933d3402d7db02 64
+  s_65f7cca7f91dcb::t_09fa5909c2a443 51-63
+internal/scan/http.go
+  s_65f7cca7f91dcb::t_c681caa3c7b4de 12
+  s_65f7cca7f91dcb::t_946eea222f0624 484-513
+  s_65f7cca7f91dcb::t_6d0a1ba54860bd 390,392-393
+  s_65f7cca7f91dcb::t_9950b921c687aa 105-117
+  s_65f7cca7f91dcb::t_12e7c034eb854c 302,310-328,353
+  s_65f7cca7f91dcb::t_b689400739e013 354,357-358,361-363
+  s_65f7cca7f91dcb::t_a05434219980e4 531
+  s_65f7cca7f91dcb::t_44aca8ee96e940 1-6,8-11,13-104,118-299,386-389,391,394-461,471-483,514-530,532-552,559-580,592,595-596,600-602,604,618-619,623-625,627
+  s_65f7cca7f91dcb::t_2e5c3bec871565 553-558
+  s_65f7cca7f91dcb::t_8ef6eda646a1e0 300-301,303-309,329-352,355-356,359-360,364-385,585-586,591,603,610,612-613,626
+  s_65f7cca7f91dcb::t_db2bcfd76ebb2a 7
+  s_65f7cca7f91dcb::t_1fc5c4e94bed30 462-470
+  s_65f7cca7f91dcb::t_e0bf6bee725705 581-584
+  s_65f7cca7f91dcb::t_a4e98e4a93e1a4 587-590
+  s_65f7cca7f91dcb::t_d172ca8dd74f71 593-594
+  s_65f7cca7f91dcb::t_b2dd78209ef276 597-599
+  s_65f7cca7f91dcb::t_63874f786453d6 605-609
+  s_65f7cca7f91dcb::t_8f927f387a6318 611
+  s_65f7cca7f91dcb::t_c74afbbf08e81b 614-617
+  s_65f7cca7f91dcb::t_179a717b867f9a 620-622
+internal/scan/tools.go
+  s_65f7cca7f91dcb::t_49dd00f8d24be0 1-293,295-490
+  s_65f7cca7f91dcb::t_2c2d41f1df70b2 294
+internal/scan/scan_test.go
+  s_65f7cca7f91dcb::t_8780b55cd2c4f3 1-6,10-115,145-147
+  s_65f7cca7f91dcb::t_820c35507ead38 116-142
+  s_65f7cca7f91dcb::t_678f69697ee8bc 143-144,148-167
+  s_65f7cca7f91dcb::t_ebc10dd1642a22 7-9
+desktop/package.json
+  s_65f7cca7f91dcb::t_695fd289d5d4a4 4
+internal/report/privacy.go
+  s_65f7cca7f91dcb::t_c2b1073374ead1 187-192,194-199
+  s_65f7cca7f91dcb::t_015047b4b624a4 193
+  s_65f7cca7f91dcb::t_b9a3adc33764a4 150-169
+  s_65f7cca7f91dcb::t_b9fee7a2333926 82-87
+  s_65f7cca7f91dcb::t_4abe7855262b7f 170-174,177-186,200-227
+  s_65f7cca7f91dcb::t_d3fceb753872f7 175-176
+scannator.go
+  s_65f7cca7f91dcb::t_695fd289d5d4a4 9
+internal/web/runs.go
+  s_65f7cca7f91dcb::t_2789d3f9e71009 355-362,366
+internal/report/report_test.go
+  s_65f7cca7f91dcb::t_4c7504a2d6d9fe 167-194
+internal/web/static/app.js
+  s_65f7cca7f91dcb::t_1a554ec14b3051 396,405-408,454,492,1499,1502-1506,1702-1703,1750-1752,1887,1893
+  s_65f7cca7f91dcb::t_0ebe07f82ef235 391-395,397-404,409-438,448-453,455-491,493-498
+  s_65f7cca7f91dcb::t_8930d3169828f5 879-885
+  s_65f7cca7f91dcb::t_c6b7f8ef42b48b 1203
+  s_65f7cca7f91dcb::t_2e49ae99e069ab 298-303
+  s_65f7cca7f91dcb::t_3f711cdaab1877 902-906,936-939
+  s_65f7cca7f91dcb::t_32bfec45a99fa5 1555-1558
+  s_65f7cca7f91dcb::t_9c996c1a62c4bd 307
+  s_65f7cca7f91dcb::t_84d19358446f6c 439-447
+  s_65f7cca7f91dcb::t_32c36b9b9183c3 871-878,886-901,907-935,940-946
+  s_65f7cca7f91dcb::t_73f664e19903a1 243
+  s_65f7cca7f91dcb::t_f19539b72ed330 1733
+  s_65f7cca7f91dcb::t_08de16c134d9de 165-167
+  s_65f7cca7f91dcb::t_ac0a59d1836ceb 1188-1189
+  s_65f7cca7f91dcb::t_9604d0bb6b7208 18-20
+  s_65f7cca7f91dcb::t_5f259a45cb6544 1202,1204-1206
+  s_65f7cca7f91dcb::t_63c3e822e1deec 1350-1354
+  s_65f7cca7f91dcb::t_c5b14724ed680c 1886,1889,1892
+  s_65f7cca7f91dcb::t_b389860540ad11 120-124
+  s_65f7cca7f91dcb::t_01b78c4dd9500a 215-217
+  s_65f7cca7f91dcb::t_ef6ac8c4d216e4 188-191
+  s_65f7cca7f91dcb::t_f1d78400406354 1252
+  s_65f7cca7f91dcb::t_9963aa4fa08799 1458-1460,1464-1466,1478-1498,1500-1501,1507-1510
+  s_65f7cca7f91dcb::t_93693737227280 1511,1660-1701,1704-1714,1716-1732,1734-1749,1753-1885,1888,1890-1891,1894-1952
+  s_65f7cca7f91dcb::t_d3ea004ee8b47f 709-717
+  s_65f7cca7f91dcb::t_8269b21c08d970 1715
+internal/web/server.go
+  s_65f7cca7f91dcb::t_bae49008b2f1b6 170-173
+internal/web/lab.go
+  s_65f7cca7f91dcb::t_7382ee3602c877 133-134
+  s_65f7cca7f91dcb::t_4eea33aaeae092 111-132,135-143
+docs/ARCHITECTURE.md
+  s_65f7cca7f91dcb::t_75df02f46b7112 27
+  s_65f7cca7f91dcb::t_5ce5b492e957f2 21-26
+internal/web/static/index.html
+  s_65f7cca7f91dcb::t_a3ef686a0f2a86 140-141
+  s_65f7cca7f91dcb::t_1a554ec14b3051 335-337,823-825
+  s_65f7cca7f91dcb::t_c4fe11eb2be153 106-113
+  s_65f7cca7f91dcb::t_4a0cf21b510056 339-341,344-348
+  s_65f7cca7f91dcb::t_ffc29810faa0f2 753-822,826-851,860-934
+  s_65f7cca7f91dcb::t_1e5eb03ea267c6 338,571-583,588-613
+  s_65f7cca7f91dcb::t_3f711cdaab1877 44,584-587
+  s_65f7cca7f91dcb::t_8673dc288ae006 147-153
+  s_65f7cca7f91dcb::t_9fb368c678c235 852-859
+  s_65f7cca7f91dcb::t_fa698099c8f86a 43,45-47
+  s_65f7cca7f91dcb::t_8a01ebc4754719 294-295
+  s_65f7cca7f91dcb::t_8f9dcf122ee5f6 125-127,130-133,139
+internal/vuln/vuln.go
+  s_65f7cca7f91dcb::t_7c8919f2380caf 75
+  s_65f7cca7f91dcb::t_861a3ae4ba7837 324
+  s_65f7cca7f91dcb::t_a335e557985f4c 1-74,76-226,236-323,325-353,355-644
+  s_65f7cca7f91dcb::t_e4c63adec8f219 227-235
+  s_65f7cca7f91dcb::t_80dd8ffa1709bd 354
+docs/INSTALL.md
+  s_65f7cca7f91dcb::t_e43a6fa5ba2ab2 70
+internal/analyze/imports.go
+  s_65f7cca7f91dcb::t_f144b38e9721f4 173-180,182,184
+internal/scan/scan.go
+  s_65f7cca7f91dcb::t_d6678d3cf5fe03 214-215
+  s_65f7cca7f91dcb::t_946eea222f0624 38-47,54-62,258-263,265
+  s_65f7cca7f91dcb::t_138e53843cd95c 113-115
+  s_65f7cca7f91dcb::t_47ce9071840e09 169-182
+  s_65f7cca7f91dcb::t_29892e1ab5e933 48-53
+  s_65f7cca7f91dcb::t_3f1cc3eb2f0486 1-37,63-112,116-168,183-213,216-257,264,266-379
+sdk-bridge/package.json
+  s_65f7cca7f91dcb::t_695fd289d5d4a4 4
+README.md
+  s_65f7cca7f91dcb::t_568890649e29d5 75-76
+  s_65f7cca7f91dcb::t_eb72e346cd235a 49
+  s_65f7cca7f91dcb::t_e2ff4f9bf5a371 100-103
+  s_65f7cca7f91dcb::t_90f6887fde1d78 36
+  s_65f7cca7f91dcb::t_306430def1ce84 25-28,30
+  s_65f7cca7f91dcb::t_135b5feea95060 29
+  s_65f7cca7f91dcb::t_52083095340b71 64-72,77
+  s_65f7cca7f91dcb::t_e43a6fa5ba2ab2 89-95
+  s_65f7cca7f91dcb::t_65b7da59c7f2d4 21
+  s_65f7cca7f91dcb::t_bce3b741828521 73-74
+docs/AI.md
+  s_65f7cca7f91dcb::t_870a6d06648dcc 5-11
+internal/scan/ports.go
+  s_65f7cca7f91dcb::t_e6f59de501c830 1-133
+internal/web/scan_test.go
+  s_65f7cca7f91dcb::t_a6454801699200 1-86
+internal/cli/cli.go
+  s_65f7cca7f91dcb::t_7f0154db86727e 65-66
+  s_65f7cca7f91dcb::t_6aa514f51b6914 216
+  s_65f7cca7f91dcb::t_deafcbcf5ceee3 27
+  s_65f7cca7f91dcb::t_71b0d442937c8c 73-74
+  s_65f7cca7f91dcb::t_dc9e2292619985 43,46
+  s_65f7cca7f91dcb::t_17688ab4616a22 240-241
+  s_65f7cca7f91dcb::t_8efc7f74f3ee66 44-45
+  s_65f7cca7f91dcb::t_a5ca1a3d3f4a3e 12-13,18
+  s_65f7cca7f91dcb::t_edc5f74903ebd1 319-324
+  s_65f7cca7f91dcb::t_12f19321e2f6c2 32
+  s_65f7cca7f91dcb::t_e1723c99b0eaf0 193-215,217-239,242-298
+  s_65f7cca7f91dcb::t_29b838e7b889ae 400-437,439-450
+  s_65f7cca7f91dcb::t_1894565d0db344 438
+internal/vuln/vuln_test.go
+  s_65f7cca7f91dcb::t_541ef2551e3751 1-55
+internal/web/scan.go
+  s_65f7cca7f91dcb::t_0b292ddf5df829 1-7,9-34,36-46,48-55,57,59-82,85-266,273-329
+  s_65f7cca7f91dcb::t_bcea26533a6726 8
+  s_65f7cca7f91dcb::t_0f6290909b126b 267-272
+  s_65f7cca7f91dcb::t_f891e2638220d3 47,56,58
+  s_65f7cca7f91dcb::t_5aba61dc8d51ad 35
+  s_65f7cca7f91dcb::t_946eea222f0624 83-84
+internal/web/static/style.css
+  s_65f7cca7f91dcb::t_79ceec1e423937 1731-1830
+desktop/package-lock.json
+  s_65f7cca7f91dcb::t_0b8b8aa0fa39b1 3,9
+sdk-bridge/package-lock.json
+  s_65f7cca7f91dcb::t_fd9423845521ce 3,9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "832549bf36b71f6557dd5de14a65af5565b07a45",
+  "prompts": {},
+  "sessions": {
+    "s_65f7cca7f91dcb": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d9bdc1b95ffeFUeeZrQH2jAsFf",
+        "model": "deepseek-v41-flash-1017-uncensored"
+      },
+      "human_author": "EREN UYGUN <eren.uygun@turkcell.com.tr>"
+    }
+  }
+}
